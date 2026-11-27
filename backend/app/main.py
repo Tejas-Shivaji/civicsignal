@@ -17,6 +17,8 @@ from fastapi.staticfiles import StaticFiles
 from app.gemini_service import (
     AudioValidationError,
     ImageValidationError,
+    MAX_AUDIO_BYTES,
+    MAX_IMAGE_BYTES,
     analyze_civic_issue,
     validate_and_strip_image,
     verify_resolution_with_gemini,
@@ -150,6 +152,24 @@ def health() -> dict[str, str]:
     }
 
 
+async def _read_upload_limited(upload: UploadFile, max_bytes: int, label: str) -> bytes:
+    """Stream-read an UploadFile in 64KB chunks, aborting with 413 if it exceeds max_bytes."""
+    chunks: list[bytes] = []
+    total = 0
+    while True:
+        chunk = await upload.read(65536)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > max_bytes:
+            raise HTTPException(
+                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                detail=f"{label} exceeds {max_bytes // (1024 * 1024)}MB upload limit.",
+            )
+        chunks.append(chunk)
+    return b"".join(chunks)
+
+
 @app.post("/analyze", response_model=AnalyzeResponse)
 @app.post("/api/analyze", response_model=AnalyzeResponse, include_in_schema=False)
 async def analyze_endpoint(
@@ -166,8 +186,8 @@ async def analyze_endpoint(
     rate_limiter.check_and_record(client_ip)
     t_req_start = time.perf_counter()
 
-    raw_bytes = await photo.read()
-    raw_audio = await audio.read() if audio is not None else None
+    raw_bytes = await _read_upload_limited(photo, MAX_IMAGE_BYTES, "Image")
+    raw_audio = await _read_upload_limited(audio, MAX_AUDIO_BYTES, "Audio") if audio is not None else None
     audio_ct = audio.content_type if audio is not None else None
     try:
         analysis, clean_bytes, mime_type, ext = analyze_civic_issue(
@@ -176,6 +196,7 @@ async def analyze_endpoint(
             category_hint=category_hint,
             audio_bytes=raw_audio,
             audio_content_type=audio_ct,
+            image_content_type=photo.content_type,
         )
     except (ImageValidationError, AudioValidationError) as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
@@ -252,6 +273,7 @@ def create_complaint(
 
     analysis = CivicAnalysis.model_validate(session["analysis"])
     if not analysis.can_submit or analysis.review_status not in (ReviewStatus.OK, ReviewStatus.CONFIRM):
+        storage.release_session(payload.session_id)
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail=f"Analysis status '{analysis.review_status.value}' cannot be submitted.",
@@ -284,7 +306,11 @@ def create_complaint(
         "updated_at": now_iso,
         "resolved_at": None,
     }
-    created = storage.create_ticket(ticket_data, photo_bytes=photo_bytes, ext=session["ext"])
+    try:
+        created = storage.create_ticket(ticket_data, photo_bytes=photo_bytes, ext=session["ext"])
+    except Exception:
+        storage.release_session(payload.session_id)
+        raise
     return Ticket.model_validate(created)
 
 
@@ -399,9 +425,11 @@ async def verify_resolution_endpoint(
         )
     before_bytes, before_mime = before_photo
 
-    raw_after = await after_image.read()
+    raw_after = await _read_upload_limited(after_image, MAX_IMAGE_BYTES, "After image")
     try:
-        after_bytes, after_mime, after_ext = validate_and_strip_image(raw_after)
+        after_bytes, after_mime, after_ext = validate_and_strip_image(
+            raw_after, declared_content_type=after_image.content_type
+        )
     except ImageValidationError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 

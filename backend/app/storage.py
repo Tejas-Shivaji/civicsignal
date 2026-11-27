@@ -68,6 +68,10 @@ class StorageBackend(ABC):
         pass
 
     @abstractmethod
+    def release_session(self, session_id: str) -> None:
+        pass
+
+    @abstractmethod
     def find_duplicates(
         self,
         category: str,
@@ -122,7 +126,7 @@ class StorageBackend(ABC):
         pass
 
 
-_INTERNAL_TICKET_KEYS = {"photo_file", "after_photo_file"}
+_INTERNAL_TICKET_KEYS = {"photo_file", "after_photo_file", "gcs_object", "after_gcs_object"}
 
 
 def _public_ticket(record: dict[str, Any]) -> dict[str, Any]:
@@ -213,6 +217,14 @@ class LocalStorage(StorageBackend):
             session["used"] = True
             self._write_store(store)
             return dict(session)
+
+    def release_session(self, session_id: str) -> None:
+        with self._lock:
+            store = self._read_store()
+            session = store.get("sessions", {}).get(session_id)
+            if session is not None:
+                session["used"] = False
+                self._write_store(store)
 
     def find_duplicates(
         self,
@@ -381,16 +393,26 @@ class LocalStorage(StorageBackend):
 
 
 class FirestoreStorage(StorageBackend):
-    """Google Cloud Firestore storage backend (for production deployment)."""
+    """Google Cloud Firestore + Google Cloud Storage backend (for production deployment)."""
 
-    def __init__(self, project_id: Optional[str] = None) -> None:
+    def __init__(self, project_id: Optional[str] = None, bucket_name: Optional[str] = None) -> None:
         try:
             from google.cloud import firestore  # type: ignore
+            from google.cloud import storage as gcs_storage  # type: ignore
         except ImportError as exc:
             raise RuntimeError(
-                "google-cloud-firestore is required when STORAGE_BACKEND=firestore"
+                "google-cloud-firestore and google-cloud-storage are required when STORAGE_BACKEND=firestore"
             ) from exc
-        self._db = firestore.Client(project=project_id or os.getenv("GOOGLE_CLOUD_PROJECT"))
+        resolved_bucket = (bucket_name or os.getenv("GCS_BUCKET_NAME", "")).strip()
+        if not resolved_bucket:
+            raise RuntimeError(
+                "GCS_BUCKET_NAME must be configured when STORAGE_BACKEND=firestore."
+            )
+        resolved_project = project_id or os.getenv("GCP_PROJECT_ID") or os.getenv("GOOGLE_CLOUD_PROJECT")
+        self._firestore = firestore
+        self._db = firestore.Client(project=resolved_project)
+        self._gcs = gcs_storage.Client(project=resolved_project)
+        self._bucket = self._gcs.bucket(resolved_bucket)
         self._ensure_seeded()
 
     def _ensure_seeded(self) -> None:
@@ -409,11 +431,13 @@ class FirestoreStorage(StorageBackend):
     ) -> str:
         session_id = uuid.uuid4().hex
         now = _utc_now()
+        gcs_object = f"sessions/{session_id}.{ext}"
+        self._bucket.blob(gcs_object).upload_from_string(photo_bytes, content_type=mime_type)
         self._db.collection("sessions").document(session_id).set(
             {
                 "session_id": session_id,
                 "analysis": analysis,
-                "photo_b64": base64.b64encode(photo_bytes).decode("ascii"),
+                "gcs_object": gcs_object,
                 "mime_type": mime_type,
                 "ext": ext,
                 "citizen_text": citizen_text,
@@ -426,17 +450,33 @@ class FirestoreStorage(StorageBackend):
 
     def consume_session(self, session_id: str) -> dict[str, Any]:
         doc_ref = self._db.collection("sessions").document(session_id)
-        snap = doc_ref.get()
-        if not snap.exists:
-            raise SessionNotFoundError("Analysis session not found.")
-        session = snap.to_dict() or {}
-        if session.get("used"):
-            raise SessionAlreadyUsedError("Analysis session already used.")
-        if _utc_now() > _parse_iso(session["expires_at"]):
-            raise SessionExpiredError("Analysis session expired.")
-        doc_ref.update({"used": True})
-        session["used"] = True
+        transaction = self._db.transaction()
+
+        @self._firestore.transactional
+        def _consume_in_txn(txn: Any) -> dict[str, Any]:
+            snap = doc_ref.get(transaction=txn)
+            if not snap.exists:
+                raise SessionNotFoundError("Analysis session not found.")
+            session = snap.to_dict() or {}
+            if session.get("used"):
+                raise SessionAlreadyUsedError("Analysis session already used.")
+            if _utc_now() > _parse_iso(session["expires_at"]):
+                raise SessionExpiredError("Analysis session expired.")
+            txn.update(doc_ref, {"used": True})
+            session["used"] = True
+            return session
+
+        session = _consume_in_txn(transaction)
+        gcs_object = session.get("gcs_object")
+        if gcs_object:
+            photo_bytes = self._bucket.blob(gcs_object).download_as_bytes()
+            session["photo_b64"] = base64.b64encode(photo_bytes).decode("ascii")
         return session
+
+    def release_session(self, session_id: str) -> None:
+        doc_ref = self._db.collection("sessions").document(session_id)
+        if doc_ref.get().exists:
+            doc_ref.update({"used": False})
 
     def find_duplicates(
         self,
@@ -470,19 +510,16 @@ class FirestoreStorage(StorageBackend):
 
     def create_ticket(self, ticket_data: dict[str, Any], photo_bytes: bytes, ext: str) -> dict[str, Any]:
         ticket_id = f"CS-2026-{uuid.uuid4().hex[:6].upper()}"
+        gcs_object = f"tickets/{ticket_id}.{ext}"
+        self._bucket.blob(gcs_object).upload_from_string(photo_bytes, content_type=_mime_from_ext(ext))
         record = {
             **ticket_data,
             "ticket_id": ticket_id,
             "photo_url": f"/complaints/{ticket_id}/photo",
+            "gcs_object": gcs_object,
         }
         self._db.collection("tickets").document(ticket_id).set(record)
-        self._db.collection("ticket_photos").document(ticket_id).set(
-            {
-                "photo_b64": base64.b64encode(photo_bytes).decode("ascii"),
-                "ext": ext,
-            }
-        )
-        return record
+        return _public_ticket(record)
 
     def get_ticket(self, ticket_id: str) -> Optional[dict[str, Any]]:
         snap = self._db.collection("tickets").document(ticket_id).get()
@@ -525,12 +562,15 @@ class FirestoreStorage(StorageBackend):
         return ticket
 
     def get_photo(self, ticket_id: str) -> Optional[tuple[bytes, str]]:
-        snap = self._db.collection("ticket_photos").document(ticket_id).get()
+        snap = self._db.collection("tickets").document(ticket_id).get()
         if not snap.exists:
             return None
-        data = snap.to_dict() or {}
-        ext = data.get("ext", "jpg")
-        return base64.b64decode(data["photo_b64"]), _mime_from_ext(ext)
+        ticket = snap.to_dict() or {}
+        gcs_object = ticket.get("gcs_object")
+        if not gcs_object:
+            return None
+        ext = Path(gcs_object).suffix.lstrip(".") or "jpg"
+        return self._bucket.blob(gcs_object).download_as_bytes(), _mime_from_ext(ext)
 
     def save_resolution_verification(
         self,
@@ -547,8 +587,13 @@ class FirestoreStorage(StorageBackend):
             return None
         now_iso = _utc_now().isoformat()
         ticket = snap.to_dict() or {}
+        after_gcs_object = f"tickets/{ticket_id}_after.{ext}"
+        self._bucket.blob(after_gcs_object).upload_from_string(
+            after_bytes, content_type=_mime_from_ext(ext)
+        )
         updates: dict[str, Any] = {
             "after_image_url": f"/complaints/{ticket_id}/after-photo",
+            "after_gcs_object": after_gcs_object,
             "verification_verdict": verdict,
             "verification_confidence": round(float(confidence), 4),
             "verification_summary": summary.strip(),
@@ -558,22 +603,19 @@ class FirestoreStorage(StorageBackend):
             updates["status"] = "RESOLVED"
             updates["resolved_at"] = ticket.get("resolved_at") or now_iso
         doc_ref.update(updates)
-        self._db.collection("ticket_after_photos").document(ticket_id).set(
-            {
-                "photo_b64": base64.b64encode(after_bytes).decode("ascii"),
-                "ext": ext,
-            }
-        )
         ticket.update(updates)
-        return ticket
+        return _public_ticket(ticket)
 
     def get_after_photo(self, ticket_id: str) -> Optional[tuple[bytes, str]]:
-        snap = self._db.collection("ticket_after_photos").document(ticket_id).get()
+        snap = self._db.collection("tickets").document(ticket_id).get()
         if not snap.exists:
             return None
-        data = snap.to_dict() or {}
-        ext = data.get("ext", "jpg")
-        return base64.b64decode(data["photo_b64"]), _mime_from_ext(ext)
+        ticket = snap.to_dict() or {}
+        after_gcs_object = ticket.get("after_gcs_object")
+        if not after_gcs_object:
+            return None
+        ext = Path(after_gcs_object).suffix.lstrip(".") or "jpg"
+        return self._bucket.blob(after_gcs_object).download_as_bytes(), _mime_from_ext(ext)
 
 
 def get_storage() -> StorageBackend:

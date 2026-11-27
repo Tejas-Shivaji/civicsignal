@@ -88,8 +88,11 @@ def validate_audio(audio_bytes: bytes, content_type: Optional[str]) -> tuple[byt
     return audio_bytes, base_mime
 
 
-def validate_and_strip_image(image_bytes: bytes) -> tuple[bytes, str, str]:
-    """Validate JPEG/PNG/WebP <=8MB, <=2048px, and re-encode to strip all EXIF/GPS metadata."""
+def validate_and_strip_image(
+    image_bytes: bytes,
+    declared_content_type: Optional[str] = None,
+) -> tuple[bytes, str, str]:
+    """Validate JPEG/PNG/WebP <=8MB, resize >2048px preserving aspect ratio, and strip EXIF/GPS metadata."""
     if not image_bytes:
         raise ImageValidationError("Empty image payload.")
     if len(image_bytes) > MAX_IMAGE_BYTES:
@@ -102,13 +105,22 @@ def validate_and_strip_image(image_bytes: bytes) -> tuple[bytes, str, str]:
                 raise ImageValidationError(
                     f"Unsupported image format '{img_format or 'unknown'}'. Allowed: JPEG, PNG, WebP."
                 )
-            width, height = img.size
-            if width > MAX_IMAGE_DIMENSION or height > MAX_IMAGE_DIMENSION:
-                raise ImageValidationError(
-                    f"Image dimensions {width}x{height} exceed {MAX_IMAGE_DIMENSION}px limit."
-                )
+            expected_mime, ext = ALLOWED_FORMATS[img_format]
+            if declared_content_type:
+                clean_declared = declared_content_type.split(";", 1)[0].strip().lower()
+                if clean_declared and clean_declared != "application/octet-stream":
+                    if clean_declared == "image/jpg":
+                        clean_declared = "image/jpeg"
+                    if clean_declared != expected_mime:
+                        raise ImageValidationError(
+                            f"MIME mismatch: declared '{clean_declared}' but image content is '{expected_mime}'."
+                        )
 
             img.load()
+            width, height = img.size
+            if width > MAX_IMAGE_DIMENSION or height > MAX_IMAGE_DIMENSION:
+                img.thumbnail((MAX_IMAGE_DIMENSION, MAX_IMAGE_DIMENSION), Image.Resampling.LANCZOS)
+
             clean_mode = img.mode
             if img_format == "JPEG" and clean_mode not in ("RGB", "L"):
                 clean_img = img.convert("RGB")
@@ -121,8 +133,7 @@ def validate_and_strip_image(image_bytes: bytes) -> tuple[bytes, str, str]:
             if img_format == "JPEG":
                 save_kwargs["quality"] = 90
             clean_img.save(out_buf, **save_kwargs)
-            mime_type, ext = ALLOWED_FORMATS[img_format]
-            return out_buf.getvalue(), mime_type, ext
+            return out_buf.getvalue(), expected_mime, ext
     except ImageValidationError:
         raise
     except (UnidentifiedImageError, OSError) as exc:
@@ -376,10 +387,13 @@ def analyze_civic_issue(
     client: Optional[genai.Client] = None,
     audio_bytes: Optional[bytes] = None,
     audio_content_type: Optional[str] = None,
+    image_content_type: Optional[str] = None,
 ) -> tuple[CivicAnalysis, bytes, str, str]:
     """Validate/strip image, validate optional audio, run Decisions API gate + Gemini analysis, and apply guards."""
     t_start = time.perf_counter()
-    clean_bytes, mime_type, ext = validate_and_strip_image(image_bytes)
+    clean_bytes, mime_type, ext = validate_and_strip_image(
+        image_bytes, declared_content_type=image_content_type
+    )
     clean_audio_bytes: Optional[bytes] = None
     clean_audio_mime: Optional[str] = None
     if audio_bytes is not None:

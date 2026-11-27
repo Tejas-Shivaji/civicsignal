@@ -88,12 +88,16 @@ def test_validate_and_strip_image_strips_exif_and_enforces_limits() -> None:
     assert ext == "jpg"
     assert len(Image.open(BytesIO(clean_bytes)).getexif()) == 0
 
-    # Reject > 2048px
+    # Resize > 2048px preserving aspect ratio
     big_img = Image.new("RGB", (2049, 100), color=(0, 0, 0))
     big_buf = BytesIO()
     big_img.save(big_buf, format="PNG")
-    with pytest.raises(ImageValidationError, match="2048"):
-        validate_and_strip_image(big_buf.getvalue())
+    resized_bytes, r_mime, r_ext = validate_and_strip_image(big_buf.getvalue())
+    assert r_mime == "image/png"
+    assert r_ext == "png"
+    with Image.open(BytesIO(resized_bytes)) as resized_img:
+        assert resized_img.width <= 2048
+        assert resized_img.height <= 2048
 
     # Reject unsupported format (BMP)
     bmp_buf = BytesIO()
@@ -490,3 +494,98 @@ def test_analyze_multipart_audio_passthrough(client: TestClient) -> None:
     assert isinstance(trace["total_latency_ms"], int)
     assert isinstance(trace["stage1_latency_ms"], int)
     assert isinstance(trace["stage2_latency_ms"], int)
+
+
+def test_image_validation_resize_corrupt_mime_and_oversized(client: TestClient) -> None:
+    # >2048px smartphone photo is resized preserving aspect ratio instead of rejected
+    large_img = Image.new("RGB", (3000, 1500), color=(40, 100, 160))
+    buf = BytesIO()
+    large_img.save(buf, format="JPEG")
+    clean_bytes, mime, ext = validate_and_strip_image(buf.getvalue(), declared_content_type="image/jpeg")
+    assert mime == "image/jpeg"
+    assert ext == "jpg"
+    with Image.open(BytesIO(clean_bytes)) as resized:
+        assert resized.size == (2048, 1024)
+
+    # Corrupt image rejected
+    with pytest.raises(ImageValidationError):
+        validate_and_strip_image(b"not-a-real-image")
+
+    # Unsupported format (GIF) rejected
+    gif_buf = BytesIO()
+    Image.new("RGB", (50, 50)).save(gif_buf, format="GIF")
+    with pytest.raises(ImageValidationError):
+        validate_and_strip_image(gif_buf.getvalue())
+
+    # MIME mismatch rejected
+    with pytest.raises(ImageValidationError, match="MIME mismatch"):
+        validate_and_strip_image(buf.getvalue(), declared_content_type="image/png")
+
+    # Oversized (>8MB) upload returns 413 from /analyze streaming guard
+    too_big = b"\xff\xd8\xff" + (b"\x00" * (8 * 1024 * 1024 + 10))
+    resp_413 = client.post("/analyze", files={"photo": ("huge.jpg", too_big, "image/jpeg")})
+    assert resp_413.status_code == 413
+
+    # Oversized (>5MB) audio returns 413
+    small_jpg = _make_jpeg_with_exif()
+    huge_audio = b"OggS" + (b"\x00" * (5 * 1024 * 1024 + 10))
+    resp_audio_413 = client.post(
+        "/analyze",
+        files={
+            "photo": ("p.jpg", small_jpg, "image/jpeg"),
+            "audio": ("big.ogg", huge_audio, "audio/ogg"),
+        },
+    )
+    assert resp_audio_413.status_code == 413
+
+
+def test_session_rollback_on_storage_failure(client: TestClient) -> None:
+    from app.main import get_storage_dep
+
+    storage = get_storage_dep()
+    img_bytes = _make_jpeg_with_exif()
+    ok = apply_guards(_make_analysis_output())
+    sid = storage.create_session(ok.model_dump(mode="json"), img_bytes, "image/jpeg", "jpg", None)
+
+    payload = {
+        "session_id": sid,
+        "confirmed": True,
+        "lat": 12.9716,
+        "lng": 77.5946,
+        "location_source": "GPS",
+        "readable_address": "MG Road, Bengaluru",
+    }
+    with patch.object(storage, "create_ticket", side_effect=RuntimeError("disk full")):
+        with pytest.raises(RuntimeError, match="disk full"):
+            client.post("/complaints", json=payload)
+
+    # Session was rolled back so citizen can retry cleanly
+    retry_resp = client.post("/complaints", json=payload)
+    assert retry_resp.status_code == 201
+    assert retry_resp.json()["ticket_id"].startswith("CS-2026-")
+
+
+def test_firestore_storage_requires_gcs_bucket(monkeypatch: pytest.MonkeyPatch) -> None:
+    import types
+    from app.storage import FirestoreStorage
+
+    fake_firestore = types.ModuleType("google.cloud.firestore")
+    fake_firestore.Client = MagicMock()
+    fake_firestore.transactional = lambda fn: fn
+    fake_gcs = types.ModuleType("google.cloud.storage")
+    fake_gcs.Client = MagicMock()
+    fake_google_cloud = types.ModuleType("google.cloud")
+    fake_google_cloud.firestore = fake_firestore
+    fake_google_cloud.storage = fake_gcs
+
+    monkeypatch.delenv("GCS_BUCKET_NAME", raising=False)
+    with patch.dict(
+        sys.modules,
+        {
+            "google.cloud": fake_google_cloud,
+            "google.cloud.firestore": fake_firestore,
+            "google.cloud.storage": fake_gcs,
+        },
+    ):
+        with pytest.raises(RuntimeError, match="GCS_BUCKET_NAME"):
+            FirestoreStorage(project_id="demo-proj")

@@ -13,7 +13,7 @@ CivicSignal packages the React/Vite frontend and FastAPI backend into a single c
    ```bash
    gcloud services enable run.googleapis.com cloudbuild.googleapis.com firestore.googleapis.com
    ```
-3. **Firestore Database:** Ensure a Native-mode Firestore database exists in your project/region if using `STORAGE_BACKEND=firestore` (or use `STORAGE_BACKEND=local` for ephemeral hackathon demos).
+3. **Firestore Database:** Ensure a Native-mode Firestore database exists in your project/region if using `STORAGE_BACKEND=firestore` (or use `STORAGE_BACKEND=local` for ephemeral local demos).
 4. **Environment Variables:**
    - `GEMINI_API_KEY`: Gemini API key
    - `GEMINI_MODEL`: `gemini-4-hydrogen`
