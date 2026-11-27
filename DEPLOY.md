@@ -55,3 +55,8 @@ After deployment completes, verify the service URL:
 ```bash
 curl https://<SERVICE_URL>/health
 ```
+
+## Storage Consistency Notes
+
+- **Local (`STORAGE_BACKEND=local`):** Uses a process-wide threading lock (`LocalStorage`) around `store.json` and `uploads/`. If `store.json` persistence fails, newly written image files are unlinked and analysis sessions are rolled back.
+- **Cloud (`STORAGE_BACKEND=firestore`):** Analysis session consumption uses `@firestore.transactional` to prevent concurrent double-submission. Because Firestore and Google Cloud Storage do not share a cross-service distributed transaction, `FirestoreStorage.create_ticket` uploads to GCS first and runs best-effort GCS blob deletion if the Firestore write fails; session consumption is rolled back via `release_session` on failure. Keep the GCS bucket private by default.

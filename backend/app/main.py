@@ -296,34 +296,34 @@ def create_complaint(
             detail=f"Analysis status '{analysis.review_status.value}' cannot be submitted.",
         )
 
-    dups = storage.find_duplicates(analysis.category.value, payload.lat, payload.lng)
-    possible_ids = [d["ticket_id"] for d in dups]
-    now_iso = datetime.now(timezone.utc).isoformat()
-    photo_bytes = base64.b64decode(session["photo_b64"])
-
-    ticket_data = {
-        "category": analysis.category.value,
-        "severity": analysis.severity.value,
-        "department": analysis.department,
-        "summary_en": analysis.summary_en,
-        "detected_language": analysis.detected_language.value,
-        "review_status": analysis.review_status.value,
-        "confidence": analysis.confidence,
-        "status": TicketStatus.SUBMITTED.value,
-        "ward": "Unassigned",
-        "is_sample": False,
-        "lat": payload.lat,
-        "lng": payload.lng,
-        "location_source": payload.location_source,
-        "readable_address": payload.readable_address,
-        "citizen_text": session.get("citizen_text"),
-        "duplicate_flag": len(possible_ids) > 0,
-        "possible_duplicate_ids": possible_ids,
-        "created_at": now_iso,
-        "updated_at": now_iso,
-        "resolved_at": None,
-    }
     try:
+        dups = storage.find_duplicates(analysis.category.value, payload.lat, payload.lng)
+        possible_ids = [d["ticket_id"] for d in dups]
+        now_iso = datetime.now(timezone.utc).isoformat()
+        photo_bytes = base64.b64decode(session["photo_b64"])
+
+        ticket_data = {
+            "category": analysis.category.value,
+            "severity": analysis.severity.value,
+            "department": analysis.department,
+            "summary_en": analysis.summary_en,
+            "detected_language": analysis.detected_language.value,
+            "review_status": analysis.review_status.value,
+            "confidence": analysis.confidence,
+            "status": TicketStatus.SUBMITTED.value,
+            "ward": "Unassigned",
+            "is_sample": False,
+            "lat": payload.lat,
+            "lng": payload.lng,
+            "location_source": payload.location_source,
+            "readable_address": payload.readable_address,
+            "citizen_text": session.get("citizen_text"),
+            "duplicate_flag": len(possible_ids) > 0,
+            "possible_duplicate_ids": possible_ids,
+            "created_at": now_iso,
+            "updated_at": now_iso,
+            "resolved_at": None,
+        }
         created = storage.create_ticket(ticket_data, photo_bytes=photo_bytes, ext=session["ext"])
     except Exception:
         storage.release_session(payload.session_id)
@@ -380,12 +380,23 @@ def get_complaint_photo(
     return Response(content=photo_bytes, media_type=mime_type)
 
 
+_INSECURE_DEMO_TOKENS = {
+    "changeme",
+    "changeme-demo-token",
+    "demo-token-123456",
+    "local-demo-token-123456",
+    "replace-with-random-token",
+    "your-demo-token-here",
+    "0123456789abcdef",
+}
+
+
 def _require_demo_token(x_demo_token: Optional[str]) -> None:
-    expected_token = os.getenv("DEMO_TOKEN", "")
-    if len(expected_token) < 16:
+    expected_token = os.getenv("DEMO_TOKEN", "").strip()
+    if len(expected_token) < 16 or expected_token.lower() in _INSECURE_DEMO_TOKENS:
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Server DEMO_TOKEN must be configured with at least 16 characters.",
+            detail="Server DEMO_TOKEN must be configured with a non-default token of at least 16 characters.",
         )
     if not x_demo_token or not hmac.compare_digest(x_demo_token, expected_token):
         raise HTTPException(

@@ -240,6 +240,8 @@ class LocalStorage(StorageBackend):
             store = self._read_store()
             tickets = store.get("tickets", {}).values()
         for t in tickets:
+            if t.get("is_sample"):
+                continue
             if t.get("category") != category:
                 continue
             created_dt = _parse_iso(t["created_at"])
@@ -277,8 +279,12 @@ class LocalStorage(StorageBackend):
                 "photo_file": photo_filename,
             }
             store.setdefault("tickets", {})[ticket_id] = record
-            self._write_store(store)
-            return {k: v for k, v in record.items() if k != "photo_file"}
+            try:
+                self._write_store(store)
+            except Exception:
+                photo_path.unlink(missing_ok=True)
+                raise
+            return _public_ticket(record)
 
     def get_ticket(self, ticket_id: str) -> Optional[dict[str, Any]]:
         with self._lock:
@@ -286,7 +292,7 @@ class LocalStorage(StorageBackend):
             t = store.get("tickets", {}).get(ticket_id)
             if t is None:
                 return None
-            return {k: v for k, v in t.items() if k != "photo_file"}
+            return _public_ticket(t)
 
     def list_tickets(
         self,
@@ -311,7 +317,7 @@ class LocalStorage(StorageBackend):
                 continue
             if is_sample is not None and bool(t.get("is_sample")) != is_sample:
                 continue
-            filtered.append({k: v for k, v in t.items() if k != "photo_file"})
+            filtered.append(_public_ticket(t))
 
         filtered.sort(key=lambda x: x["created_at"], reverse=True)
         total = len(filtered)
@@ -342,8 +348,8 @@ class LocalStorage(StorageBackend):
         photo_file = ticket.get("photo_file")
         if not photo_file:
             return None
-        path = self.uploads_dir / photo_file
-        if not path.exists():
+        path = (self.uploads_dir / photo_file).resolve()
+        if not path.is_relative_to(self.uploads_dir.resolve()) or not path.exists():
             return None
         ext = path.suffix.lower().lstrip(".")
         return path.read_bytes(), _mime_from_ext(ext)
@@ -386,8 +392,8 @@ class LocalStorage(StorageBackend):
         after_file = ticket.get("after_photo_file")
         if not after_file:
             return None
-        path = self.uploads_dir / after_file
-        if not path.exists():
+        path = (self.uploads_dir / after_file).resolve()
+        if not path.is_relative_to(self.uploads_dir.resolve()) or not path.exists():
             return None
         return path.read_bytes(), _mime_from_ext(path.suffix)
 
@@ -491,6 +497,8 @@ class FirestoreStorage(StorageBackend):
         matches: list[dict[str, Any]] = []
         for s in snaps:
             t = s.to_dict() or {}
+            if t.get("is_sample"):
+                continue
             if _parse_iso(t["created_at"]) < cutoff:
                 continue
             dist = haversine_meters(lat, lng, float(t["lat"]), float(t["lng"]))
@@ -511,19 +519,27 @@ class FirestoreStorage(StorageBackend):
     def create_ticket(self, ticket_data: dict[str, Any], photo_bytes: bytes, ext: str) -> dict[str, Any]:
         ticket_id = f"CS-2026-{uuid.uuid4().hex[:6].upper()}"
         gcs_object = f"tickets/{ticket_id}.{ext}"
-        self._bucket.blob(gcs_object).upload_from_string(photo_bytes, content_type=_mime_from_ext(ext))
+        blob = self._bucket.blob(gcs_object)
+        blob.upload_from_string(photo_bytes, content_type=_mime_from_ext(ext))
         record = {
             **ticket_data,
             "ticket_id": ticket_id,
             "photo_url": f"/complaints/{ticket_id}/photo",
             "gcs_object": gcs_object,
         }
-        self._db.collection("tickets").document(ticket_id).set(record)
+        try:
+            self._db.collection("tickets").document(ticket_id).set(record)
+        except Exception:
+            try:
+                blob.delete()
+            except Exception:
+                pass
+            raise
         return _public_ticket(record)
 
     def get_ticket(self, ticket_id: str) -> Optional[dict[str, Any]]:
         snap = self._db.collection("tickets").document(ticket_id).get()
-        return snap.to_dict() if snap.exists else None
+        return _public_ticket(snap.to_dict() or {}) if snap.exists else None
 
     def list_tickets(
         self,
@@ -534,7 +550,7 @@ class FirestoreStorage(StorageBackend):
         ward: Optional[str] = None,
         is_sample: Optional[bool] = None,
     ) -> tuple[list[dict[str, Any]], int]:
-        items = [s.to_dict() for s in self._db.collection("tickets").stream()]
+        items = [_public_ticket(s.to_dict() or {}) for s in self._db.collection("tickets").stream()]
         filtered = [
             t
             for t in items
@@ -559,7 +575,7 @@ class FirestoreStorage(StorageBackend):
         ticket["status"] = new_status
         ticket["updated_at"] = now_iso
         ticket["resolved_at"] = resolved_at
-        return ticket
+        return _public_ticket(ticket)
 
     def get_photo(self, ticket_id: str) -> Optional[tuple[bytes, str]]:
         snap = self._db.collection("tickets").document(ticket_id).get()

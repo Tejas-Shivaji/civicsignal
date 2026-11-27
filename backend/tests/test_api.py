@@ -719,3 +719,149 @@ def test_coordinate_bounds_whitespace_and_identical_after_photo(client: TestClie
     )
     assert verdict.verdict == VerificationVerdict.PARTIAL_FIX
     assert model_used == "deterministic-diff-guard"
+
+
+def test_concurrent_submissions_single_ticket_only(client: TestClient) -> None:
+    from concurrent.futures import ThreadPoolExecutor
+
+    img_bytes = _make_jpeg_with_exif()
+    ok = apply_guards(_make_analysis_output())
+    with patch("app.main.analyze_civic_issue", return_value=(ok, img_bytes, "image/jpeg", "jpg")):
+        sid = client.post("/analyze", files={"photo": ("p.jpg", img_bytes, "image/jpeg")}).json()["session_id"]
+
+    payload = {
+        "session_id": sid,
+        "confirmed": True,
+        "lat": 12.9716,
+        "lng": 77.5946,
+        "location_source": "GPS",
+        "readable_address": "Concurrent Test Rd, Bengaluru",
+    }
+
+    def _submit() -> int:
+        return client.post("/complaints", json=payload).status_code
+
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        statuses = list(pool.map(lambda _: _submit(), range(5)))
+
+    assert statuses.count(201) == 1
+    assert statuses.count(409) == 4
+    real_list = client.get("/complaints?is_sample=false").json()
+    assert real_list["total"] == 1
+
+
+def test_duplicate_detection_boundaries_and_sample_isolation(tmp_path: Path) -> None:
+    from app.storage import haversine_meters
+
+    store = LocalStorage(data_dir=tmp_path / "dup_data")
+    base_lat, base_lng = 12.9784, 77.6408  # Same coords as CS-2026-S00001 (sample POTHOLE)
+    now = datetime.now(timezone.utc)
+
+    # Sample records must NOT appear in real duplicate detection
+    assert store.find_duplicates("POTHOLE", base_lat, base_lng, now=now) == []
+
+    # 1 degree latitude ~ 111,195 m -> 1m ~ 0.000008993 deg
+    lat_99m = base_lat + (99.0 / 111_195.0)
+    lat_100m = base_lat + (99.9 / 111_195.0)
+    lat_101m = base_lat + (101.5 / 111_195.0)
+    assert haversine_meters(base_lat, base_lng, lat_99m, base_lng) < 100.0
+    assert haversine_meters(base_lat, base_lng, lat_100m, base_lng) <= 100.0
+    assert haversine_meters(base_lat, base_lng, lat_101m, base_lng) > 100.0
+
+    def _add(lat_v: float, created_at: datetime) -> str:
+        t = store.create_ticket(
+            {
+                "category": "POTHOLE",
+                "severity": "HIGH",
+                "department": "BBMP Road Infrastructure",
+                "summary_en": "Boundary test",
+                "detected_language": "en",
+                "review_status": "OK",
+                "confidence": 0.9,
+                "status": "SUBMITTED",
+                "ward": "Unassigned",
+                "is_sample": False,
+                "lat": lat_v,
+                "lng": base_lng,
+                "location_source": "GPS",
+                "readable_address": "Test",
+                "citizen_text": None,
+                "duplicate_flag": False,
+                "possible_duplicate_ids": [],
+                "created_at": created_at.isoformat(),
+                "updated_at": created_at.isoformat(),
+                "resolved_at": None,
+            },
+            photo_bytes=b"img",
+            ext="jpg",
+        )
+        return t["ticket_id"]
+
+    id_99 = _add(lat_99m, now - timedelta(days=6, hours=23))
+    id_100 = _add(lat_100m, now)
+    id_101 = _add(lat_101m, now)
+    id_old = _add(base_lat, now - timedelta(days=7, hours=1))
+
+    matches = store.find_duplicates("POTHOLE", base_lat, base_lng, now=now)
+    matched_ids = {m["ticket_id"] for m in matches}
+    assert id_99 in matched_ids
+    assert id_100 in matched_ids
+    assert id_101 not in matched_ids
+    assert id_old not in matched_ids
+
+
+def test_demo_token_rejects_short_default_and_unrelated_verdict(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    img_bytes = _make_jpeg_with_exif()
+    ok = apply_guards(_make_analysis_output())
+    with patch("app.main.analyze_civic_issue", return_value=(ok, img_bytes, "image/jpeg", "jpg")):
+        sid = client.post("/analyze", files={"photo": ("p.jpg", img_bytes, "image/jpeg")}).json()["session_id"]
+
+    tid = client.post(
+        "/complaints",
+        json={
+            "session_id": sid,
+            "confirmed": True,
+            "lat": 12.9716,
+            "lng": 77.5946,
+            "location_source": "GPS",
+            "readable_address": "Token Test Rd",
+        },
+    ).json()["ticket_id"]
+
+    # Default insecure token on server is rejected
+    monkeypatch.setenv("DEMO_TOKEN", "local-demo-token-123456")
+    r_def = client.patch(
+        f"/complaints/{tid}/status",
+        json={"status": "RESOLVED"},
+        headers={"X-Demo-Token": "local-demo-token-123456"},
+    )
+    assert r_def.status_code == 500
+
+    # Short token on server is rejected
+    monkeypatch.setenv("DEMO_TOKEN", "short")
+    r_short = client.patch(
+        f"/complaints/{tid}/status",
+        json={"status": "RESOLVED"},
+        headers={"X-Demo-Token": "short"},
+    )
+    assert r_short.status_code == 500
+
+    # Valid token + UNRELATED_PHOTO verdict does NOT resolve ticket
+    monkeypatch.setenv("DEMO_TOKEN", "strong-random-token-987654")
+    unrelated = ResolutionVerificationOutput(
+        verdict=VerificationVerdict.UNRELATED_PHOTO,
+        confidence=0.92,
+        summary="Photo shows an indoor room, not the reported road.",
+    )
+    with patch("app.main.verify_resolution_with_gemini", return_value=(unrelated, "gemini-4-hydrogen")):
+        r_unrel = client.post(
+            f"/api/reports/{tid}/verify-resolution",
+            files={"after_image": ("after.jpg", img_bytes, "image/jpeg")},
+            headers={"X-Demo-Token": "strong-random-token-987654"},
+        )
+    assert r_unrel.status_code == 200
+    assert r_unrel.json()["verification_verdict"] == "UNRELATED_PHOTO"
+    assert r_unrel.json()["status"] == "SUBMITTED"
+    assert r_unrel.json()["resolved_at"] is None
