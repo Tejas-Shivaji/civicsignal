@@ -65,6 +65,35 @@ export function App() {
         </span>
       </div>
 
+      {/* Hero Strip - Command Center */}
+      <div className="bg-gradient-to-r from-[#0f172a] to-[#064e3b] text-white px-4 py-6">
+        <div className="mx-auto max-w-6xl flex flex-col items-center gap-2">
+          <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-medium animate-pulse">
+            Bengaluru Civic Intelligence • Powered by Gemini 4 + Decisions API
+          </span>
+          <h2 className="text-center text-lg font-semibold tracking-wide">
+            Turn street photos into verified, deduplicated civic records in seconds
+          </h2>
+          <div className="flex gap-3">
+            {summary ? (
+              <>
+                <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-3 py-1 text-sm font-medium">
+                  Live Verified Reports: {summary.real.total}
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-3 py-1 text-sm font-medium">
+                  Sample Bengaluru Cases: {summary.sample.total}
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-3 py-1 text-sm font-medium">
+                  AI Guardrails Active
+                </span>
+              </>
+            ) : (
+              <span className="text-sm opacity-70">Loading dashboard summary…</span>
+            )}
+          </div>
+        </div>
+      </div>
+
       {/* Frosted Glass Header & Navigation */}
       <header className="sticky top-0 z-40 border-b border-[#bccac0]/40 bg-[#f8f9ff]/85 backdrop-blur-xl shadow-[0_1px_8px_rgba(13,28,46,0.04)]">
         <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
@@ -72,6 +101,35 @@ export function App() {
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#006948] text-white shadow-sm">
               <ShieldCheck className="h-5 w-5" />
             </div>
+
+      {/* Hero Strip - Command Center */}
+      <div className="bg-gradient-to-r from-[#0f172a] to-[#064e3b] text-white px-4 py-6">
+        <div className="mx-auto max-w-6xl flex flex-col items-center gap-2">
+          <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-medium animate-pulse">
+            Bengaluru Civic Intelligence • Powered by Gemini 4 + Decisions API
+          </span>
+          <h2 className="text-center text-lg font-semibold tracking-wide">
+            Turn street photos into verified, deduplicated civic records in seconds
+          </h2>
+          <div className="flex gap-3">
+            {summary ? (
+              <>
+                <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-3 py-1 text-sm font-medium">
+                  Live Verified Reports: {summary.real.total}
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-3 py-1 text-sm font-medium">
+                  Sample Bengaluru Cases: {summary.sample.total}
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-3 py-1 text-sm font-medium">
+                  AI Guardrails Active
+                </span>
+              </>
+            ) : (
+              <span className="text-sm opacity-70">Loading dashboard summary…</span>
+            )}
+          </div>
+        </div>
+      </div>
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="font-display text-lg font-extrabold tracking-tight text-[#0d1c2e]">
@@ -82,11 +140,98 @@ export function App() {
                   Bengaluru
                 </span>
               </div>
+
+      {/* Hero Strip - Command Center */}
+      <div className="bg-gradient-to-r from-[#0f172a] to-[#064e3b] text-white px-4 py-6">
+        <div className="mx-auto max-w-6xl flex flex-col items-center gap-2">
+          <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-medium animate-pulse">
+            Bengaluru Civic Intelligence • Powered by Gemini 4 + Decisions API
+          </span>
+          <h2 className="text-center text-lg font-semibold tracking-wide">
+            Turn street photos into verified, deduplicated civic records in seconds
+          </h2>
+          <div className="flex gap-3">
+            {summary ? (
+              <>
+                <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-3 py-1 text-sm font-medium">
+                  Live Verified Reports: {summary.real.total}
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-3 py-1 text-sm font-medium">
+                  Sample Bengaluru Cases: {summary.sample.total}
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-3 py-1 text-sm font-medium">
+                  AI Guardrails Active
+                </span>
+              </>
+            ) : (
+              <span className="text-sm opacity-70">Loading dashboard summary…</span>
+            )}
+          </div>
+        </div>
+      </div>
               <p className="text-xs font-medium text-[#545f73]">
                 Civic Triage &amp; Ward Accountability
               </p>
             </div>
+
+      {/* Hero Strip - Command Center */}
+      <div className="bg-gradient-to-r from-[#0f172a] to-[#064e3b] text-white px-4 py-6">
+        <div className="mx-auto max-w-6xl flex flex-col items-center gap-2">
+          <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-medium animate-pulse">
+            Bengaluru Civic Intelligence • Powered by Gemini 4 + Decisions API
+          </span>
+          <h2 className="text-center text-lg font-semibold tracking-wide">
+            Turn street photos into verified, deduplicated civic records in seconds
+          </h2>
+          <div className="flex gap-3">
+            {summary ? (
+              <>
+                <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-3 py-1 text-sm font-medium">
+                  Live Verified Reports: {summary.real.total}
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-3 py-1 text-sm font-medium">
+                  Sample Bengaluru Cases: {summary.sample.total}
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-3 py-1 text-sm font-medium">
+                  AI Guardrails Active
+                </span>
+              </>
+            ) : (
+              <span className="text-sm opacity-70">Loading dashboard summary…</span>
+            )}
           </div>
+        </div>
+      </div>
+          </div>
+
+      {/* Hero Strip - Command Center */}
+      <div className="bg-gradient-to-r from-[#0f172a] to-[#064e3b] text-white px-4 py-6">
+        <div className="mx-auto max-w-6xl flex flex-col items-center gap-2">
+          <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-medium animate-pulse">
+            Bengaluru Civic Intelligence • Powered by Gemini 4 + Decisions API
+          </span>
+          <h2 className="text-center text-lg font-semibold tracking-wide">
+            Turn street photos into verified, deduplicated civic records in seconds
+          </h2>
+          <div className="flex gap-3">
+            {summary ? (
+              <>
+                <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-3 py-1 text-sm font-medium">
+                  Live Verified Reports: {summary.real.total}
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-3 py-1 text-sm font-medium">
+                  Sample Bengaluru Cases: {summary.sample.total}
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-3 py-1 text-sm font-medium">
+                  AI Guardrails Active
+                </span>
+              </>
+            ) : (
+              <span className="text-sm opacity-70">Loading dashboard summary…</span>
+            )}
+          </div>
+        </div>
+      </div>
 
           <nav className="flex flex-wrap gap-1.5 rounded-2xl bg-[#eff4ff] p-1 border border-[#d5e3fc]">
             {tabs.map((tab) => {
@@ -110,6 +255,35 @@ export function App() {
             })}
           </nav>
         </div>
+
+      {/* Hero Strip - Command Center */}
+      <div className="bg-gradient-to-r from-[#0f172a] to-[#064e3b] text-white px-4 py-6">
+        <div className="mx-auto max-w-6xl flex flex-col items-center gap-2">
+          <span className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-xs font-medium animate-pulse">
+            Bengaluru Civic Intelligence • Powered by Gemini 4 + Decisions API
+          </span>
+          <h2 className="text-center text-lg font-semibold tracking-wide">
+            Turn street photos into verified, deduplicated civic records in seconds
+          </h2>
+          <div className="flex gap-3">
+            {summary ? (
+              <>
+                <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-3 py-1 text-sm font-medium">
+                  Live Verified Reports: {summary.real.total}
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-3 py-1 text-sm font-medium">
+                  Sample Bengaluru Cases: {summary.sample.total}
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-full bg-white/10 px-3 py-1 text-sm font-medium">
+                  AI Guardrails Active
+                </span>
+              </>
+            ) : (
+              <span className="text-sm opacity-70">Loading dashboard summary…</span>
+            )}
+          </div>
+        </div>
+      </div>
       </header>
 
       {/* Main Content */}
