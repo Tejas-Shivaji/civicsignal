@@ -33,6 +33,7 @@ export interface CivicAnalysis {
   can_submit: boolean;
   summary_en: string;
   detected_language: Language;
+  voice_transcript?: string | null;
   retake_reason: string | null;
   decision_gated: boolean;
   model_used: string;

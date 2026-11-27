@@ -445,3 +445,37 @@ def test_verify_resolution_before_vs_after(client: TestClient) -> None:
     assert after_photo_resp.status_code == 200
     with Image.open(BytesIO(after_photo_resp.content)) as stripped:
         assert not stripped.getexif()
+
+
+def test_analyze_multipart_audio_passthrough(client: TestClient) -> None:
+    img_bytes = _make_jpeg_with_exif()
+    fake_audio = b"OggS\x00\x02fake-kannada-voice-note"
+    mocked_output = GeminiOutput(
+        is_civic_issue=True,
+        category=Category.POTHOLE,
+        severity=Severity.HIGH,
+        confidence=0.91,
+        image_quality_ok=True,
+        summary_en="Large pothole reported via Kannada voice note.",
+        detected_language=Language.KN,
+        voice_transcript="There is a big pothole near the bus stop causing accidents.",
+        retake_reason=None,
+    )
+    mock_client = MagicMock()
+    mock_client.decisions.create.return_value = SimpleNamespace(answers={})
+    mock_client.models.generate_content.return_value = SimpleNamespace(parsed=mocked_output)
+
+    with patch("app.gemini_service._get_gemini_client", return_value=mock_client):
+        resp = client.post(
+            "/analyze",
+            files={
+                "photo": ("pothole.jpg", img_bytes, "image/jpeg"),
+                "audio": ("voice.webm", fake_audio, "audio/webm;codecs=opus"),
+            },
+        )
+    assert resp.status_code == 200
+    data = resp.json()["analysis"]
+    assert data["detected_language"] == "kn"
+    assert data["voice_transcript"] == "There is a big pothole near the bus stop causing accidents."
+    call_contents = mock_client.models.generate_content.call_args.kwargs["contents"]
+    assert len(call_contents) == 3  # image Part + audio Part + untrusted text block

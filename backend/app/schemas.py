@@ -64,6 +64,7 @@ class GeminiOutput(BaseModel):
     image_quality_ok: bool
     summary_en: str
     detected_language: Language
+    voice_transcript: Optional[str] = None
     retake_reason: Optional[str] = None
 
 
@@ -78,6 +79,7 @@ class CivicAnalysis(BaseModel):
     can_submit: bool
     summary_en: str
     detected_language: Language
+    voice_transcript: Optional[str] = None
     retake_reason: Optional[str] = None
     decision_gated: bool = False
     model_used: str = ""

@@ -15,6 +15,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from app.gemini_service import (
+    AudioValidationError,
     ImageValidationError,
     analyze_civic_issue,
     validate_and_strip_image,
@@ -149,9 +150,11 @@ def health() -> dict[str, str]:
 
 
 @app.post("/analyze", response_model=AnalyzeResponse)
+@app.post("/api/analyze", response_model=AnalyzeResponse, include_in_schema=False)
 async def analyze_endpoint(
     request: Request,
     photo: UploadFile = File(...),
+    audio: Optional[UploadFile] = File(default=None),
     citizen_text: Optional[str] = Form(default=None),
     category_hint: Optional[str] = Form(default=None),
     lat: Optional[float] = Form(default=None),
@@ -162,13 +165,17 @@ async def analyze_endpoint(
     rate_limiter.check_and_record(client_ip)
 
     raw_bytes = await photo.read()
+    raw_audio = await audio.read() if audio is not None else None
+    audio_ct = audio.content_type if audio is not None else None
     try:
         analysis, clean_bytes, mime_type, ext = analyze_civic_issue(
             raw_bytes,
             citizen_text=citizen_text,
             category_hint=category_hint,
+            audio_bytes=raw_audio,
+            audio_content_type=audio_ct,
         )
-    except ImageValidationError as exc:
+    except (ImageValidationError, AudioValidationError) as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
     session_id = storage.create_session(

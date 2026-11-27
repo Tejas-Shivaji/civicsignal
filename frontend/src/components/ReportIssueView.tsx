@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import {
   AlertOctagon,
   Camera,
@@ -10,9 +10,12 @@ import {
   ExternalLink,
   Loader2,
   MapPin,
+  Mic,
   RotateCcw,
   ShieldAlert,
   Sparkles,
+  Square,
+  Trash2,
   Upload,
 } from 'lucide-react';
 import { analyzeEvidence, createComplaint } from '../api';
@@ -32,6 +35,14 @@ const MULTILINGUAL_SAMPLES = [
   { label: 'Tamil', text: 'சாலையில் பெரிய பள்ளம் உள்ளது, உடனே சரி செய்யவும்' },
   { label: 'English', text: 'Deep pothole near main junction causing traffic slowdown' },
 ];
+
+const LANGUAGE_NAMES: Record<string, string> = {
+  kn: 'Kannada',
+  hi: 'Hindi',
+  ta: 'Tamil',
+  en: 'English',
+  other: 'Other',
+};
 
 const HINT_CATEGORIES: Category[] = [
   'POTHOLE',
@@ -65,6 +76,77 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
   const [confirmed, setConfirmed] = useState(false);
   const [receipt, setReceipt] = useState<Ticket | null>(null);
   const [copied, setCopied] = useState(false);
+
+  const [isRecording, setIsRecording] = useState(false);
+  const [recordingSeconds, setRecordingSeconds] = useState(0);
+  const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
+  const [micError, setMicError] = useState<string | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+  const timerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) window.clearInterval(timerRef.current);
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        mediaRecorderRef.current.stop();
+      }
+    };
+  }, []);
+
+  const startRecording = async () => {
+    setMicError(null);
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      setMicError('Voice recording is not supported in this browser. You can type your note instead.');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const recorder = new MediaRecorder(stream);
+      audioChunksRef.current = [];
+      recorder.ondataavailable = (ev) => {
+        if (ev.data.size > 0) audioChunksRef.current.push(ev.data);
+      };
+      recorder.onstop = () => {
+        stream.getTracks().forEach((tr) => tr.stop());
+        if (timerRef.current !== null) {
+          window.clearInterval(timerRef.current);
+          timerRef.current = null;
+        }
+        const mime = recorder.mimeType || 'audio/webm';
+        const blob = new Blob(audioChunksRef.current, { type: mime });
+        if (blob.size > 0) setAudioBlob(blob);
+        setIsRecording(false);
+      };
+      mediaRecorderRef.current = recorder;
+      setAudioBlob(null);
+      setRecordingSeconds(0);
+      setIsRecording(true);
+      recorder.start();
+      timerRef.current = window.setInterval(() => {
+        setRecordingSeconds((s) => s + 1);
+      }, 1000);
+    } catch (err) {
+      setIsRecording(false);
+      setMicError(
+        err instanceof Error
+          ? `Microphone unavailable (${err.message}). Type your note below instead.`
+          : 'Microphone permission denied. Type your note below instead.',
+      );
+    }
+  };
+
+  const stopRecording = () => {
+    if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+      mediaRecorderRef.current.stop();
+    }
+  };
+
+  const clearAudio = () => {
+    setAudioBlob(null);
+    setRecordingSeconds(0);
+    setMicError(null);
+  };
 
   const handlePhotoChange = (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0] || null;
@@ -128,6 +210,16 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
     try {
       const formData = new FormData();
       formData.append('photo', photoFile);
+      if (audioBlob) {
+        const ext = audioBlob.type.includes('mp4')
+          ? 'm4a'
+          : audioBlob.type.includes('ogg')
+            ? 'ogg'
+            : audioBlob.type.includes('wav')
+              ? 'wav'
+              : 'webm';
+        formData.append('audio', audioBlob, `voice-note.${ext}`);
+      }
       if (citizenText.trim()) formData.append('citizen_text', citizenText.trim());
       if (categoryHint) formData.append('category_hint', categoryHint);
       formData.append('lat', String(lat));
@@ -388,11 +480,56 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
               </div>
             )}
 
-            {/* Multilingual Note */}
+            {/* Multilingual Note + Voice-to-Triage */}
             <div className="mt-4">
-              <label className="block text-sm font-semibold text-[#0d1c2e]">
-                Citizen Note (Optional, any language)
-              </label>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="block text-sm font-semibold text-[#0d1c2e]">
+                  Citizen Note (Optional, any language)
+                </label>
+                {!isRecording ? (
+                  <button
+                    type="button"
+                    onClick={startRecording}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[#006948]/30 bg-[#eff4ff] px-3 py-1 text-xs font-semibold text-[#005137] transition hover:bg-[#dce9ff]"
+                  >
+                    <Mic className="h-3.5 w-3.5" />
+                    Record Voice Note
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={stopRecording}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[#ba1a1a]/40 bg-[#ffdad6] px-3 py-1 text-xs font-bold text-[#93000a]"
+                  >
+                    <span className="h-2 w-2 rounded-full bg-[#ba1a1a] animate-ping" />
+                    <Square className="h-3 w-3 fill-current" />
+                    Recording {recordingSeconds}s &bull; Stop
+                  </button>
+                )}
+              </div>
+
+              {audioBlob && !isRecording && (
+                <div className="mt-2 flex items-center justify-between rounded-xl border border-[#68dba9]/70 bg-[#85f8c4]/40 px-3 py-1.5 text-xs font-semibold text-[#002114]">
+                  <span className="inline-flex items-center gap-1.5">
+                    <Mic className="h-3.5 w-3.5 text-[#005137]" />
+                    Voice note attached ({recordingSeconds}s)
+                  </span>
+                  <button
+                    type="button"
+                    onClick={clearAudio}
+                    className="inline-flex items-center gap-1 rounded-lg bg-white/80 px-2 py-0.5 text-[11px] font-semibold text-[#93000a] hover:bg-white"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                    Remove / Re-record
+                  </button>
+                </div>
+              )}
+
+              {micError && (
+                <p className="mt-1.5 rounded-lg border border-[#ffb77d] bg-[#ffdcc3]/60 px-2.5 py-1.5 text-xs font-medium text-[#6e3900]">
+                  {micError}
+                </p>
+              )}
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {MULTILINGUAL_SAMPLES.map((s) => (
                   <button
@@ -551,6 +688,19 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
                     {LANGUAGE_LABELS[analysis.detected_language]}
                   </span>
                 </div>
+
+                {analysis.voice_transcript && (
+                  <div className="rounded-xl border border-[#68dba9]/70 bg-[#85f8c4]/30 p-3 text-xs text-[#002114]">
+                    <div className="flex items-center gap-1.5 font-bold">
+                      <Mic className="h-3.5 w-3.5 text-[#006948]" />
+                      Voice Transcript (Detected:{' '}
+                      {LANGUAGE_NAMES[analysis.detected_language] || analysis.detected_language})
+                    </div>
+                    <p className="mt-1 leading-relaxed text-[#0d1c2e]">
+                      &ldquo;{analysis.voice_transcript}&rdquo;
+                    </p>
+                  </div>
+                )}
 
                 {/* Category, Severity, Department */}
                 <div className="space-y-2.5 rounded-xl border border-[#d5e3fc] bg-[#eff4ff]/80 p-4">
