@@ -12,6 +12,8 @@ interface DashboardViewProps {
   summary: DashboardSummary | null;
   tickets: Ticket[];
   loading: boolean;
+  error?: string | null;
+  onRetry?: () => void;
 }
 
 function medianResolutionHours(tickets: Ticket[]): number | null {
@@ -186,19 +188,28 @@ function MetricsSection({
   );
 }
 
-export function DashboardView({ summary, tickets, loading }: DashboardViewProps) {
+export function DashboardView({ summary, tickets, loading, error, onRetry }: DashboardViewProps) {
   if (loading && !summary) {
     return (
-      <div className="rounded-2xl border border-[#bccac0]/60 bg-white p-8 text-center text-sm text-[#545f73]">
+      <div className="rounded-2xl border border-[#bccac0]/60 bg-white p-8 text-center text-sm text-[#545f73] dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-400">
         Loading accountability metrics...
       </div>
     );
   }
 
-  if (!summary) {
+  if (error || !summary) {
     return (
-      <div className="rounded-2xl border border-[#ba1a1a]/30 bg-[#ffdad6] p-6 text-sm font-semibold text-[#93000a]">
-        Unable to load dashboard summary.
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#ba1a1a]/30 bg-[#ffdad6] p-6 text-sm font-semibold text-[#93000a] dark:border-red-800/60 dark:bg-red-950/60 dark:text-red-300">
+        <span>{error || 'Unable to load dashboard summary. Backend may be unavailable.'}</span>
+        {onRetry && (
+          <button
+            type="button"
+            onClick={onRetry}
+            className="rounded-xl bg-[#93000a] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#ba1a1a]"
+          >
+            Retry
+          </button>
+        )}
       </div>
     );
   }
@@ -228,9 +239,9 @@ export function DashboardView({ summary, tickets, loading }: DashboardViewProps)
         title="Bengaluru Sample Dataset (18 Records)"
         subtitle="Pre-seeded demonstration records across 6 Bengaluru wards (never merged with live metrics)"
         badge={
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#ffb77d]/70 bg-[#ffdcc3]/80 px-3 py-1 text-xs font-bold text-[#6e3900]">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#ffb77d]/70 bg-[#ffdcc3]/80 px-3 py-1 text-xs font-bold text-[#6e3900] dark:border-amber-700/60 dark:bg-amber-950/60 dark:text-amber-300">
             <FlaskConical className="h-3.5 w-3.5" />
-            Sample Demo Record
+            SAMPLE DATA &mdash; DEMONSTRATION ONLY
           </span>
         }
         metrics={summary.sample}

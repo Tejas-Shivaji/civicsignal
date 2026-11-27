@@ -14,7 +14,7 @@ export function SampleBadge({ isSample }: { isSample: boolean }) {
     return (
       <span className="inline-flex items-center gap-1.5 rounded-full border border-[#ffb77d]/60 bg-[#ffdcc3]/80 px-2.5 py-0.5 text-[11px] font-bold tracking-wide text-[#6e3900] dark:border-amber-700/60 dark:bg-amber-950/60 dark:text-amber-300">
         <FlaskConical className="h-3 w-3" />
-        Sample Demo Record
+        SAMPLE DATA &mdash; DEMONSTRATION ONLY
       </span>
     );
   }

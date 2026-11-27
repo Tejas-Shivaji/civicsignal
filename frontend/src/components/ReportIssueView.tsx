@@ -104,6 +104,8 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const audioChunksRef = useRef<Blob[]>([]);
   const timerRef = useRef<number | null>(null);
+  const analyzingRef = useRef(false);
+  const submittingRef = useRef(false);
 
   useEffect(() => {
     return () => {
@@ -272,6 +274,7 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
   };
 
   const handleAnalyze = async () => {
+    if (analyzingRef.current) return;
     if (!photoFile) {
       setError('Please upload or capture a photo first.');
       return;
@@ -280,6 +283,7 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
       setError('Please acquire GPS or click on the map to pin the issue location.');
       return;
     }
+    analyzingRef.current = true;
     setError(null);
     setAnalyzing(true);
     setAnalysisResult(null);
@@ -307,12 +311,13 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Analysis failed.');
     } finally {
+      analyzingRef.current = false;
       setAnalyzing(false);
     }
   };
 
   const handleSubmit = async () => {
-    if (!analysisResult || !confirmed) return;
+    if (submittingRef.current || !analysisResult || !confirmed) return;
     if (lat === null || lng === null || !locationSource) {
       setError('Please select a location via GPS or map pin before submitting.');
       return;
@@ -321,6 +326,7 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
       setError('Please provide a human-readable landmark or street address.');
       return;
     }
+    submittingRef.current = true;
     setError(null);
     setSubmitting(true);
     try {
@@ -337,6 +343,7 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to submit complaint.');
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   };

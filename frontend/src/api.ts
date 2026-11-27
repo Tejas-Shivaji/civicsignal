@@ -81,6 +81,14 @@ export async function listComplaints(params?: {
   return (await res.json()) as TicketListResponse;
 }
 
+export async function getComplaint(ticketId: string): Promise<Ticket> {
+  const res = await fetch(`${API_BASE_URL}/complaints/${encodeURIComponent(ticketId)}`);
+  if (!res.ok) {
+    throw new Error(await parseError(res));
+  }
+  return (await res.json()) as Ticket;
+}
+
 export async function getDashboardSummary(): Promise<DashboardSummary> {
   const res = await fetch(`${API_BASE_URL}/dashboard/summary`);
   if (!res.ok) {

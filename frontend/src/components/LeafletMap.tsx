@@ -104,7 +104,7 @@ export function LeafletMap({
     } else {
       for (const t of tickets) {
         const color = SEVERITY_COLOR[t.severity] || '#475569';
-        const sampleTag = t.is_sample ? 'Sample Demo Record' : 'Citizen Submission';
+        const sampleTag = t.is_sample ? 'SAMPLE DATA — DEMONSTRATION ONLY' : 'Citizen Submission';
         const marker = L.circleMarker([t.lat, t.lng], {
           radius: 9,
           color: '#ffffff',

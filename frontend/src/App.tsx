@@ -21,6 +21,7 @@ export function App() {
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [health, setHealth] = useState<HealthInfo | null>(null);
   const [loadingData, setLoadingData] = useState(false);
+  const [dataError, setDataError] = useState<string | null>(null);
   const [showArchitecture, setShowArchitecture] = useState(false);
   const [theme, setTheme] = useState<Theme>(() => {
     const saved = localStorage.getItem(THEME_STORAGE_KEY);
@@ -34,6 +35,7 @@ export function App() {
 
   const loadAll = useCallback(async () => {
     setLoadingData(true);
+    setDataError(null);
     try {
       const [listRes, summaryRes, healthRes] = await Promise.all([
         listComplaints({ limit: 100 }),
@@ -43,8 +45,12 @@ export function App() {
       setTickets(listRes.items);
       setSummary(summaryRes);
       if (healthRes) setHealth(healthRes);
-    } catch {
-      // Errors handled in individual views if needed
+    } catch (err) {
+      setDataError(
+        err instanceof Error
+          ? `Unable to reach CivicSignal backend (${err.message}).`
+          : 'Unable to reach CivicSignal backend.',
+      );
     } finally {
       setLoadingData(false);
     }
@@ -156,10 +162,21 @@ export function App() {
           />
         )}
         {activeTab === 'feed' && (
-          <PublicFeedView tickets={tickets} loading={loadingData} onRefresh={loadAll} />
+          <PublicFeedView
+            tickets={tickets}
+            loading={loadingData}
+            error={dataError}
+            onRefresh={loadAll}
+          />
         )}
         {activeTab === 'dashboard' && (
-          <DashboardView summary={summary} tickets={tickets} loading={loadingData} />
+          <DashboardView
+            summary={summary}
+            tickets={tickets}
+            loading={loadingData}
+            error={dataError}
+            onRetry={loadAll}
+          />
         )}
         {activeTab === 'triage' && (
           <OfficerTriageView tickets={tickets} onUpdated={handleTicketUpdated} />
