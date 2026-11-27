@@ -100,17 +100,17 @@ export function OfficerTriageView({ tickets, onUpdated }: OfficerTriageViewProps
 
   return (
     <div className="space-y-4">
-      <div className="rounded-2xl border border-[#bccac0]/60 bg-white p-5 shadow-xs">
+      <div className="rounded-2xl border border-[#bccac0]/60 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900/80">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#233144] text-[#68dba9]">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#233144] text-[#68dba9] dark:bg-slate-800 dark:text-emerald-400">
               <Shield className="h-5 w-5" />
             </div>
             <div>
-              <h2 className="font-display text-base font-bold text-[#0d1c2e]">
+              <h2 className="font-display text-base font-bold text-[#0d1c2e] dark:text-white">
                 Officer Triage (Demo Mode)
               </h2>
-              <p className="text-xs text-[#545f73]">
+              <p className="text-xs text-[#545f73] dark:text-slate-400">
                 Updates reflect immediately in Public Feed and Accountability Dashboard.
               </p>
             </div>
@@ -118,17 +118,17 @@ export function OfficerTriageView({ tickets, onUpdated }: OfficerTriageViewProps
         </div>
 
         <div className="mt-4">
-          <label className="block text-[11px] font-bold uppercase tracking-wider text-[#545f73]">
+          <label className="block text-[11px] font-bold uppercase tracking-wider text-[#545f73] dark:text-slate-400">
             X-Demo-Token (stored in sessionStorage)
           </label>
           <div className="relative mt-1 max-w-md">
-            <KeyRound className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[#6d7a72]" />
+            <KeyRound className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[#6d7a72] dark:text-slate-500" />
             <input
               type="password"
               value={demoToken}
               onChange={(e) => handleTokenChange(e.target.value)}
               placeholder="Paste DEMO_TOKEN (>= 16 chars)"
-              className="w-full rounded-xl border border-[#bccac0] py-2 pl-9 pr-3 text-sm focus:border-[#006948] focus:outline-none focus:ring-2 focus:ring-[#006948]/20"
+              className="w-full rounded-xl border border-[#bccac0] bg-white py-2 pl-9 pr-3 text-sm focus:border-[#006948] focus:outline-none focus:ring-2 focus:ring-[#006948]/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
             />
           </div>
         </div>
@@ -137,11 +137,11 @@ export function OfficerTriageView({ tickets, onUpdated }: OfficerTriageViewProps
           <div
             className={`mt-3 flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold ${
               feedback.type === 'ok'
-                ? 'border-[#68dba9] bg-[#85f8c4]/55 text-[#002114]'
-                : 'border-[#ba1a1a]/30 bg-[#ffdad6] text-[#93000a]'
+                ? 'border-[#68dba9] bg-[#85f8c4]/55 text-[#002114] dark:border-emerald-800/60 dark:bg-emerald-950/60 dark:text-emerald-300'
+                : 'border-[#ba1a1a]/30 bg-[#ffdad6] text-[#93000a] dark:border-red-800/60 dark:bg-red-950/60 dark:text-red-300'
             }`}
           >
-            {feedback.type === 'ok' && <CheckCircle2 className="h-4 w-4 text-[#006948]" />}
+            {feedback.type === 'ok' && <CheckCircle2 className="h-4 w-4 text-[#006948] dark:text-emerald-400" />}
             {feedback.msg}
           </div>
         )}
@@ -157,12 +157,14 @@ export function OfficerTriageView({ tickets, onUpdated }: OfficerTriageViewProps
           return (
             <div
               key={t.ticket_id}
-              className="space-y-3 rounded-2xl border border-[#bccac0]/60 bg-white p-4 shadow-xs"
+              className="space-y-3 rounded-2xl border border-[#bccac0]/60 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900/80"
             >
               <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
                 <div className="space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-mono text-sm font-bold text-[#0d1c2e]">{t.ticket_id}</span>
+                    <span className="font-mono text-sm font-bold text-[#0d1c2e] dark:text-white">
+                      {t.ticket_id}
+                    </span>
                     <SampleBadge isSample={t.is_sample} />
                     <SeverityBadge severity={t.severity} />
                     <StatusBadge status={t.status} />
@@ -173,9 +175,9 @@ export function OfficerTriageView({ tickets, onUpdated }: OfficerTriageViewProps
                       />
                     )}
                   </div>
-                  <div className="text-xs text-[#545f73]">
+                  <div className="text-xs text-[#545f73] dark:text-slate-400">
                     {CATEGORY_LABELS[t.category]} &bull; {t.readable_address} &bull; Ward:{' '}
-                    <strong className="text-[#0d1c2e]">{t.ward}</strong>
+                    <strong className="text-[#0d1c2e] dark:text-slate-200">{t.ward}</strong>
                   </div>
                 </div>
 
@@ -183,7 +185,7 @@ export function OfficerTriageView({ tickets, onUpdated }: OfficerTriageViewProps
                   {t.status !== 'RESOLVED' && (
                     <>
                       <label
-                        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#006948]/30 bg-[#eff4ff] px-3 py-1.5 text-xs font-semibold text-[#005137] transition hover:bg-[#dce9ff] ${
+                        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#006948]/30 bg-[#eff4ff] px-3 py-1.5 text-xs font-semibold text-[#005137] transition hover:bg-[#dce9ff] dark:border-emerald-700/60 dark:bg-emerald-950/60 dark:text-emerald-300 dark:hover:bg-emerald-900/60 ${
                           isVerifying ? 'pointer-events-none opacity-60' : ''
                         }`}
                       >
@@ -205,9 +207,9 @@ export function OfficerTriageView({ tickets, onUpdated }: OfficerTriageViewProps
                         type="button"
                         disabled={isVerifying}
                         onClick={() => void handleLoadSampleRepairedRoad(t)}
-                        className="inline-flex items-center gap-1 rounded-xl border border-[#bccac0] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#3c475a] transition hover:border-[#006948]/40 hover:bg-[#eff4ff] disabled:opacity-60"
+                        className="inline-flex items-center gap-1 rounded-xl border border-[#bccac0] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#3c475a] transition hover:border-[#006948]/40 hover:bg-[#eff4ff] disabled:opacity-60 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300 dark:hover:bg-slate-800"
                       >
-                        Load Sample Repaired Road
+                        Load Field Verification Photo
                       </button>
                     </>
                   )}
@@ -219,7 +221,7 @@ export function OfficerTriageView({ tickets, onUpdated }: OfficerTriageViewProps
                         [t.ticket_id]: e.target.value as TicketStatus,
                       }))
                     }
-                    className="rounded-xl border border-[#bccac0] bg-white px-3 py-1.5 text-xs font-semibold text-[#0d1c2e]"
+                    className="rounded-xl border border-[#bccac0] bg-white px-3 py-1.5 text-xs font-semibold text-[#0d1c2e] dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
                   >
                     <option value="SUBMITTED">SUBMITTED</option>
                     <option value="UNDER_REVIEW">UNDER_REVIEW</option>
@@ -229,7 +231,7 @@ export function OfficerTriageView({ tickets, onUpdated }: OfficerTriageViewProps
                     type="button"
                     onClick={() => handleUpdate(t)}
                     disabled={isSaving || selected === t.status}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#006948] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#005137] disabled:cursor-not-allowed disabled:bg-[#d5e0f8] disabled:text-[#586377]"
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#006948] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#005137] disabled:cursor-not-allowed disabled:bg-[#d5e0f8] disabled:text-[#586377] dark:bg-emerald-600 dark:hover:bg-emerald-500 dark:disabled:bg-slate-800 dark:disabled:text-slate-500"
                   >
                     {isSaving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                     Update
@@ -238,10 +240,10 @@ export function OfficerTriageView({ tickets, onUpdated }: OfficerTriageViewProps
               </div>
 
               {(afterUrl || t.verification_verdict) && (
-                <div className="rounded-xl border border-[#d5e3fc] bg-[#f8f9ff] p-3.5">
+                <div className="rounded-xl border border-[#d5e3fc] bg-[#f8f9ff] p-3.5 dark:border-slate-800 dark:bg-slate-950/70">
                   <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0d1c2e]">
-                      <Sparkles className="h-3.5 w-3.5 text-[#006948]" />
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0d1c2e] dark:text-white">
+                      <Sparkles className="h-3.5 w-3.5 text-[#006948] dark:text-emerald-400" />
                       Before vs. After Multimodal Verification
                     </span>
                     {t.verification_verdict && (
@@ -252,8 +254,8 @@ export function OfficerTriageView({ tickets, onUpdated }: OfficerTriageViewProps
                     )}
                   </div>
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div className="overflow-hidden rounded-lg border border-[#bccac0]/60 bg-white">
-                      <div className="border-b border-[#eff4ff] bg-[#eff4ff] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#545f73]">
+                    <div className="overflow-hidden rounded-lg border border-[#bccac0]/60 bg-white dark:border-slate-800 dark:bg-slate-900">
+                      <div className="border-b border-[#eff4ff] bg-[#eff4ff] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#545f73] dark:border-slate-800 dark:bg-slate-800 dark:text-slate-300">
                         Before (Reported)
                       </div>
                       {beforeUrl ? (
@@ -264,13 +266,13 @@ export function OfficerTriageView({ tickets, onUpdated }: OfficerTriageViewProps
                           loading="lazy"
                         />
                       ) : (
-                        <div className="flex h-36 items-center justify-center text-xs text-[#545f73]">
+                        <div className="flex h-36 items-center justify-center text-xs text-[#545f73] dark:text-slate-500">
                           No before photo
                         </div>
                       )}
                     </div>
-                    <div className="overflow-hidden rounded-lg border border-[#bccac0]/60 bg-white">
-                      <div className="border-b border-[#eff4ff] bg-[#eff4ff] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#005137]">
+                    <div className="overflow-hidden rounded-lg border border-[#bccac0]/60 bg-white dark:border-slate-800 dark:bg-slate-900">
+                      <div className="border-b border-[#eff4ff] bg-[#eff4ff] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#005137] dark:border-slate-800 dark:bg-emerald-950/60 dark:text-emerald-300">
                         After (Repair Proof)
                       </div>
                       {afterUrl ? (
@@ -281,15 +283,15 @@ export function OfficerTriageView({ tickets, onUpdated }: OfficerTriageViewProps
                           loading="lazy"
                         />
                       ) : (
-                        <div className="flex h-36 items-center justify-center text-xs text-[#545f73]">
+                        <div className="flex h-36 items-center justify-center text-xs text-[#545f73] dark:text-slate-500">
                           Pending after photo
                         </div>
                       )}
                     </div>
                   </div>
                   {t.verification_summary && (
-                    <p className="mt-2.5 text-xs leading-relaxed text-[#3d4a42]">
-                      <strong className="text-[#0d1c2e]">Gemini 4 Visual Diff:</strong>{' '}
+                    <p className="mt-2.5 text-xs leading-relaxed text-[#3d4a42] dark:text-slate-300">
+                      <strong className="text-[#0d1c2e] dark:text-white">Gemini 4 Visual Diff:</strong>{' '}
                       {t.verification_summary}
                     </p>
                   )}

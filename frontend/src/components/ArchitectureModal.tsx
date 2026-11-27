@@ -55,25 +55,25 @@ export function ArchitectureModal({ open, onClose }: ArchitectureModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0d1c2e]/60 p-4 backdrop-blur-xs"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-[#0d1c2e]/60 p-4 backdrop-blur-xs dark:bg-slate-950/80"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-labelledby="arch-modal-title"
     >
       <div
-        className="w-full max-w-2xl rounded-2xl border border-[#bccac0]/70 bg-white p-6 shadow-2xl"
+        className="w-full max-w-2xl rounded-2xl border border-[#bccac0]/70 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4">
           <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#85f8c4]/60 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[#002114]">
-              <Sparkles className="h-3 w-3 text-[#006948]" />
-              How It Works &amp; Architecture
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#85f8c4]/60 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-[#002114] dark:bg-emerald-950 dark:text-emerald-300">
+              <Sparkles className="h-3 w-3 text-[#006948] dark:text-emerald-400" />
+              System Architecture &amp; Verification Pipeline
             </span>
             <h2
               id="arch-modal-title"
-              className="mt-2 font-display text-lg font-extrabold text-[#0d1c2e]"
+              className="mt-2 font-display text-lg font-extrabold text-[#0d1c2e] dark:text-white"
             >
               &ldquo;Gemini proposes. The citizen confirms. CivicSignal records.&rdquo;
             </h2>
@@ -82,7 +82,7 @@ export function ArchitectureModal({ open, onClose }: ArchitectureModalProps) {
             type="button"
             onClick={onClose}
             aria-label="Close architecture modal"
-            className="rounded-xl border border-[#bccac0]/60 p-1.5 text-[#545f73] hover:bg-[#eff4ff] hover:text-[#0d1c2e]"
+            className="rounded-xl border border-[#bccac0]/60 p-1.5 text-[#545f73] hover:bg-[#eff4ff] hover:text-[#0d1c2e] dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white"
           >
             <X className="h-4 w-4" />
           </button>
@@ -94,32 +94,37 @@ export function ArchitectureModal({ open, onClose }: ArchitectureModalProps) {
             return (
               <div
                 key={stage.step}
-                className="rounded-xl border border-[#d5e3fc] bg-[#f8f9ff] p-3.5"
+                className="rounded-xl border border-[#d5e3fc] bg-[#f8f9ff] p-3.5 dark:border-slate-800 dark:bg-slate-950/70"
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0d1c2e]">
-                    <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#006948] font-mono text-[11px] text-white">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0d1c2e] dark:text-slate-100">
+                    <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-[#006948] font-mono text-[11px] text-white dark:bg-emerald-600">
                       {stage.step}
                     </span>
-                    <Icon className="h-3.5 w-3.5 text-[#006948]" />
+                    <Icon className="h-3.5 w-3.5 text-[#006948] dark:text-emerald-400" />
                   </span>
-                  <span className="rounded-full bg-[#eff4ff] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#3c475a]">
+                  <span className="rounded-full bg-[#eff4ff] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#3c475a] dark:bg-slate-800 dark:text-cyan-300">
                     {stage.badge}
                   </span>
                 </div>
-                <h3 className="mt-2 text-sm font-bold text-[#0d1c2e]">{stage.title}</h3>
-                <p className="mt-1 text-xs leading-relaxed text-[#545f73]">{stage.description}</p>
+                <h3 className="mt-2 text-sm font-bold text-[#0d1c2e] dark:text-white">
+                  {stage.title}
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-[#545f73] dark:text-slate-400">
+                  {stage.description}
+                </p>
               </div>
             );
           })}
         </div>
 
-        <div className="mt-5 rounded-xl border border-[#68dba9]/70 bg-[#85f8c4]/30 p-3.5 text-xs text-[#002114]">
-          <strong className="font-bold">Judge Quick-Start Tip:</strong> Use the{' '}
-          <span className="font-semibold">1-Click Judge Sandbox</span> pills inside{' '}
-          <span className="font-semibold">Report Issue</span> (Sample Pothole, Sample Garbage, Test
-          Spam Gate) and <span className="font-semibold">Load Sample Repaired Road</span> in{' '}
-          <span className="font-semibold">Officer Triage</span> to test every AI stage instantly.
+        <div className="mt-5 rounded-xl border border-[#68dba9]/70 bg-[#85f8c4]/30 p-3.5 text-xs text-[#002114] dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-200">
+          <strong className="font-bold">Field Verification Sandbox:</strong> Use the built-in{' '}
+          <span className="font-semibold">Sample Field Cases</span> in{' '}
+          <span className="font-semibold">Report Issue</span> (Road Pothole, Waste Overflow,
+          Non-Civic Filter) and <span className="font-semibold">Load Field Verification Photo</span>{' '}
+          in <span className="font-semibold">Officer Triage</span> to test every pipeline stage end
+          to end.
         </div>
       </div>
     </div>

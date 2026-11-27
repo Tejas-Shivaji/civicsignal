@@ -43,7 +43,7 @@ export function PublicFeedView({ tickets, loading, onRefresh }: PublicFeedViewPr
   return (
     <div className="space-y-4">
       {/* Source Filter Pills + Controls */}
-      <div className="space-y-3 rounded-2xl border border-[#bccac0]/60 bg-white p-4 shadow-xs">
+      <div className="space-y-3 rounded-2xl border border-[#bccac0]/60 bg-white p-4 shadow-xs dark:border-slate-800 dark:bg-slate-900/80">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex flex-wrap items-center gap-2">
             <button
@@ -51,8 +51,8 @@ export function PublicFeedView({ tickets, loading, onRefresh }: PublicFeedViewPr
               onClick={() => setSourceFilter('all')}
               className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                 sourceFilter === 'all'
-                  ? 'bg-[#006948] text-white shadow-xs'
-                  : 'bg-[#eff4ff] text-[#3d4a42] hover:bg-[#dce9ff]'
+                  ? 'bg-[#006948] text-white shadow-xs dark:bg-emerald-600'
+                  : 'bg-[#eff4ff] text-[#3d4a42] hover:bg-[#dce9ff] dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700'
               }`}
             >
               <span>All Records</span>
@@ -199,18 +199,18 @@ export function PublicFeedView({ tickets, loading, onRefresh }: PublicFeedViewPr
               return (
                 <article
                   key={t.ticket_id}
-                  className="flex flex-col justify-between rounded-2xl border border-[#bccac0]/60 bg-white p-4 shadow-xs transition hover:shadow-md"
+                  className="flex flex-col justify-between rounded-2xl border border-[#bccac0]/60 bg-white p-4 shadow-xs transition hover:shadow-md dark:border-slate-800 dark:bg-slate-900/80"
                 >
                   <div>
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-mono text-sm font-bold text-[#0d1c2e]">
+                      <span className="font-mono text-sm font-bold text-[#0d1c2e] dark:text-white">
                         {t.ticket_id}
                       </span>
                       <SampleBadge isSample={t.is_sample} />
                     </div>
 
                     <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                      <span className="rounded-md bg-[#eff4ff] px-2.5 py-0.5 text-xs font-semibold text-[#0d1c2e]">
+                      <span className="rounded-md bg-[#eff4ff] px-2.5 py-0.5 text-xs font-semibold text-[#0d1c2e] dark:bg-slate-800 dark:text-slate-200">
                         {CATEGORY_LABELS[t.category]}
                       </span>
                       <SeverityBadge severity={t.severity} />
@@ -274,9 +274,11 @@ export function PublicFeedView({ tickets, loading, onRefresh }: PublicFeedViewPr
                       </div>
                     )}
 
-                    <p className="mt-3 text-sm leading-relaxed text-[#3d4a42]">{t.summary_en}</p>
+                    <p className="mt-3 text-sm leading-relaxed text-[#3d4a42] dark:text-slate-300">
+                      {t.summary_en}
+                    </p>
 
-                    <div className="mt-3 space-y-1 text-xs text-[#545f73]">
+                    <div className="mt-3 space-y-1 text-xs text-[#545f73] dark:text-slate-400">
                       <div className="flex items-start gap-1.5">
                         <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#006948]" />
                         <span>

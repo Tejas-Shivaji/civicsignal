@@ -175,7 +175,7 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
     setError(null);
   };
 
-  const loadJudgeSample = async (sample: {
+  const loadSampleFieldCase = async (sample: {
     url: string;
     filename: string;
     note: string;
@@ -304,15 +304,19 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
 
   if (receipt) {
     return (
-      <div className="mx-auto max-w-2xl rounded-2xl border border-[#68dba9]/60 bg-white p-6 shadow-sm">
+      <div className="mx-auto max-w-2xl rounded-2xl border border-[#68dba9]/60 bg-white p-6 shadow-sm dark:border-emerald-800/60 dark:bg-slate-900">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#85f8c4] text-[#002114]">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#85f8c4] text-[#002114] dark:bg-emerald-950 dark:text-emerald-300">
               <CheckCircle2 className="h-6 w-6" />
             </div>
             <div>
-              <h2 className="font-display text-lg font-bold text-[#0d1c2e]">Report Recorded</h2>
-              <p className="text-sm text-[#545f73]">Immutable public record created.</p>
+              <h2 className="font-display text-lg font-bold text-[#0d1c2e] dark:text-white">
+                Report Recorded
+              </h2>
+              <p className="text-sm text-[#545f73] dark:text-slate-400">
+                Immutable public record created.
+              </p>
             </div>
           </div>
           <SampleBadge isSample={receipt.is_sample} />
@@ -410,175 +414,254 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
     analysis.can_submit &&
     (analysis.review_status === 'OK' || analysis.review_status === 'CONFIRM');
 
+  const step1Ready = Boolean(photoFile);
+  const step2Ready = Boolean(photoFile && readableAddress.trim());
+  const step3Ready = Boolean(analysis);
+
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {/* 3-Step Civic Progress Header */}
-      <div className="grid grid-cols-3 gap-2 rounded-2xl border border-[#d5e3fc] bg-white p-3 shadow-xs">
+      <div className="grid grid-cols-3 gap-2 rounded-2xl border border-[#d5e3fc] bg-white p-2.5 shadow-xs dark:border-slate-800 dark:bg-slate-900/80">
         <div
-          className={`flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold ${
-            photoFile ? 'bg-[#85f8c4]/50 text-[#002114]' : 'bg-[#eff4ff] text-[#545f73]'
+          className={`flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition-colors ${
+            step1Ready
+              ? 'bg-[#85f8c4]/50 text-[#002114] dark:bg-emerald-950/70 dark:text-emerald-300'
+              : 'bg-[#eff4ff] text-[#545f73] dark:bg-slate-800/70 dark:text-slate-400'
           }`}
         >
           <span
             className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold ${
-              photoFile ? 'bg-[#006948] text-white' : 'bg-[#d5e3fc] text-[#3c475a]'
+              step1Ready
+                ? 'bg-[#006948] text-white dark:bg-emerald-600'
+                : 'bg-[#d5e3fc] text-[#3c475a] dark:bg-slate-700 dark:text-slate-300'
             }`}
           >
-            {photoFile ? '✓' : '1'}
+            {step1Ready ? '✓' : '1'}
           </span>
           <span className="truncate">Evidence Photo</span>
         </div>
         <div
-          className={`flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold ${
-            readableAddress.trim()
-              ? 'bg-[#85f8c4]/50 text-[#002114]'
-              : 'bg-[#eff4ff] text-[#545f73]'
+          className={`flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition-colors ${
+            step2Ready
+              ? 'bg-[#85f8c4]/50 text-[#002114] dark:bg-emerald-950/70 dark:text-emerald-300'
+              : 'bg-[#eff4ff] text-[#545f73] dark:bg-slate-800/70 dark:text-slate-400'
           }`}
         >
           <span
             className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold ${
-              readableAddress.trim() ? 'bg-[#006948] text-white' : 'bg-[#d5e3fc] text-[#3c475a]'
+              step2Ready
+                ? 'bg-[#006948] text-white dark:bg-emerald-600'
+                : 'bg-[#d5e3fc] text-[#3c475a] dark:bg-slate-700 dark:text-slate-300'
             }`}
           >
-            {readableAddress.trim() ? '✓' : '2'}
+            {step2Ready ? '✓' : '2'}
           </span>
           <span className="truncate">Geo-Pin Location</span>
         </div>
         <div
-          className={`flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold ${
-            analysis ? 'bg-[#006948]/10 text-[#006948]' : 'bg-[#eff4ff] text-[#545f73]'
+          className={`flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold transition-colors ${
+            step3Ready
+              ? 'bg-[#85f8c4]/50 text-[#002114] dark:bg-emerald-950/70 dark:text-emerald-300'
+              : 'bg-[#eff4ff] text-[#545f73] dark:bg-slate-800/70 dark:text-slate-400'
           }`}
         >
           <span
             className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold ${
-              analysis ? 'bg-[#006948] text-white' : 'bg-[#d5e3fc] text-[#3c475a]'
+              step3Ready
+                ? 'bg-[#006948] text-white dark:bg-emerald-600'
+                : 'bg-[#d5e3fc] text-[#3c475a] dark:bg-slate-700 dark:text-slate-300'
             }`}
           >
-            3
+            {step3Ready ? '✓' : '3'}
           </span>
           <span className="truncate">Gemini &amp; Confirm</span>
         </div>
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Left column: Evidence & Location */}
-        <div className="space-y-5 lg:col-span-7">
-          {/* Step 1: Photo */}
-          <section className="rounded-2xl border border-[#bccac0]/60 bg-white p-5 shadow-xs">
-            <div className="flex items-center justify-between">
-              <h2 className="font-display text-base font-bold text-[#0d1c2e]">
-                1. Upload Photo Evidence
-              </h2>
-              <span className="rounded-full bg-[#eff4ff] px-2.5 py-0.5 text-[11px] font-semibold text-[#545f73]">
-                JPEG / PNG / WebP &le; 8MB
-              </span>
+        {/* Left Pane: Unified Evidence & Geo-Pin Capture */}
+        <div className="lg:col-span-7">
+          <section className="space-y-5 rounded-2xl border border-[#bccac0]/60 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900/80">
+            {/* (a) Photo Evidence */}
+            <div>
+              <div className="flex items-center justify-between">
+                <h2 className="font-display text-base font-bold text-[#0d1c2e] dark:text-white">
+                  1. Upload Photo Evidence
+                </h2>
+                <span className="rounded-full bg-[#eff4ff] px-2.5 py-0.5 text-[11px] font-semibold text-[#545f73] dark:bg-slate-800 dark:text-slate-300">
+                  JPEG / PNG / WebP &le; 8MB
+                </span>
+              </div>
+
+              {!photoPreview ? (
+                <label className="mt-2.5 flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#bccac0] bg-[#eff4ff]/60 px-4 py-5 text-center transition hover:border-[#006948] hover:bg-[#eff4ff] dark:border-slate-700 dark:bg-slate-950/60 dark:hover:border-emerald-500/60 dark:hover:bg-slate-900">
+                  <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#85f8c4] text-[#005137] dark:bg-emerald-950 dark:text-emerald-300">
+                    <Camera className="h-5 w-5" />
+                  </div>
+                  <span className="mt-2 text-sm font-semibold text-[#0d1c2e] dark:text-white">
+                    Tap to capture or choose photo
+                  </span>
+                  <span className="mt-0.5 text-xs text-[#545f73] dark:text-slate-400">
+                    EXIF GPS metadata is automatically stripped on the server
+                  </span>
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    capture="environment"
+                    onChange={handlePhotoChange}
+                    className="hidden"
+                  />
+                </label>
+              ) : (
+                <div className="mt-2.5 space-y-2">
+                  <div className="relative overflow-hidden rounded-xl border border-[#d5e3fc] bg-[#eff4ff] dark:border-slate-800 dark:bg-slate-950">
+                    <img
+                      src={photoPreview}
+                      alt="Uploaded civic issue preview"
+                      className="max-h-52 w-full object-contain"
+                    />
+                  </div>
+                  <div className="flex items-center justify-between text-xs text-[#545f73] dark:text-slate-400">
+                    <span className="truncate font-medium">{photoFile?.name}</span>
+                    <button
+                      type="button"
+                      onClick={resetPhoto}
+                      className="inline-flex items-center gap-1 font-semibold text-[#006948] hover:underline dark:text-emerald-400"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      Change photo
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Sample Field Cases Strip */}
+              <div className="mt-2.5 flex flex-wrap items-center gap-1.5 rounded-xl border border-[#d5e3fc] bg-[#eff4ff]/70 px-3 py-2 dark:border-slate-800 dark:bg-slate-950/60">
+                <span className="mr-1 text-[11px] font-bold uppercase tracking-wider text-[#545f73] dark:text-slate-400">
+                  Sample Field Cases:
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void loadSampleFieldCase({
+                      url: '/samples/pothole-before.jpg',
+                      filename: 'pothole-before.jpg',
+                      note: 'Deep waterlogged pothole on 100 Feet Road near Indiranagar metro causing two-wheeler skids',
+                      lat: 12.9784,
+                      lng: 77.6408,
+                      address: '100 Feet Road, Indiranagar, Bengaluru',
+                    })
+                  }
+                  className="rounded-full border border-[#bccac0] bg-white px-2.5 py-1 text-xs font-semibold text-[#0d1c2e] transition hover:border-[#006948] hover:bg-[#85f8c4]/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-emerald-500/60"
+                >
+                  Road Pothole
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void loadSampleFieldCase({
+                      url: '/samples/garbage-pile.jpg',
+                      filename: 'garbage-pile.jpg',
+                      note: 'ಕಸದ ರಾಶಿ ರಸ್ತೆ ಬದಿಯಲ್ಲಿ ತುಂಬಿದೆ — Overflowing roadside garbage pile near Jayanagar 4th Block',
+                      lat: 12.925,
+                      lng: 77.5938,
+                      address: '11th Main, Jayanagar 4th Block, Bengaluru',
+                    })
+                  }
+                  className="rounded-full border border-[#bccac0] bg-white px-2.5 py-1 text-xs font-semibold text-[#0d1c2e] transition hover:border-[#006948] hover:bg-[#85f8c4]/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-emerald-500/60"
+                >
+                  Waste Overflow
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void loadSampleFieldCase({
+                      url: '/samples/non-civic-desk.jpg',
+                      filename: 'non-civic-desk.jpg',
+                      note: 'Testing Stage 1 non-civic spam gate',
+                    })
+                  }
+                  className="rounded-full border border-[#ba1a1a]/30 bg-white px-2.5 py-1 text-xs font-semibold text-[#93000a] transition hover:bg-[#ffdad6]/60 dark:border-red-800/60 dark:bg-slate-900 dark:text-red-300 dark:hover:bg-red-950/60"
+                >
+                  Non-Civic Filter
+                </button>
+              </div>
             </div>
 
-            {!photoPreview ? (
-              <label className="mt-3 flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#bccac0] bg-[#eff4ff]/60 px-4 py-8 text-center transition hover:border-[#006948] hover:bg-[#eff4ff]">
-                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#85f8c4] text-[#005137]">
-                  <Camera className="h-6 w-6" />
-                </div>
-                <span className="mt-3 text-sm font-semibold text-[#0d1c2e]">
-                  Tap to capture or choose photo
-                </span>
-                <span className="mt-1 text-xs text-[#545f73]">
-                  EXIF GPS metadata is automatically stripped on the server
-                </span>
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  capture="environment"
-                  onChange={handlePhotoChange}
-                  className="hidden"
-                />
-              </label>
-            ) : (
-              <div className="mt-3 space-y-3">
-                <div className="relative overflow-hidden rounded-xl border border-[#d5e3fc] bg-[#eff4ff]">
-                  <img
-                    src={photoPreview}
-                    alt="Uploaded civic issue preview"
-                    className="max-h-64 w-full object-contain"
-                  />
-                </div>
-                <div className="flex items-center justify-between text-xs text-[#545f73]">
-                  <span className="truncate font-medium">{photoFile?.name}</span>
+            {/* (b) Inline Interactive Bengaluru Map + Location */}
+            <div className="border-t border-[#eff4ff] pt-4 dark:border-slate-800">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-display text-base font-bold text-[#0d1c2e] dark:text-white">
+                  2. Pin Issue Location
+                </h2>
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                      locationSource === 'GPS'
+                        ? 'bg-[#85f8c4] text-[#002114] dark:bg-emerald-950 dark:text-emerald-300'
+                        : 'bg-[#eff4ff] text-[#3c475a] dark:bg-slate-800 dark:text-slate-300'
+                    }`}
+                  >
+                    Source: {locationSource}
+                  </span>
                   <button
                     type="button"
-                    onClick={resetPhoto}
-                    className="inline-flex items-center gap-1 font-semibold text-[#006948] hover:underline"
+                    onClick={handleUseGps}
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-[#233144] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0d1c2e] dark:bg-slate-800 dark:hover:bg-slate-700"
                   >
-                    <RotateCcw className="h-3.5 w-3.5" />
-                    Change photo
+                    <Crosshair className="h-3.5 w-3.5" />
+                    Use Current GPS
                   </button>
                 </div>
               </div>
-            )}
 
-            {/* Judge Quick-Test Sandbox Bar */}
-            <div className="mt-3 flex flex-wrap items-center gap-1.5 rounded-xl border border-[#d5e3fc] bg-[#eff4ff]/70 px-3 py-2">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-[#545f73] mr-1">
-                Judge Quick-Test:
-              </span>
-              <button
-                type="button"
-                onClick={() =>
-                  void loadJudgeSample({
-                    url: '/samples/pothole-before.jpg',
-                    filename: 'pothole-before.jpg',
-                    note: 'Deep waterlogged pothole on 100 Feet Road near Indiranagar metro causing two-wheeler skids',
-                    lat: 12.9784,
-                    lng: 77.6408,
-                    address: '100 Feet Road, Indiranagar, Bengaluru',
-                  })
-                }
-                className="rounded-full border border-[#bccac0] bg-white px-2.5 py-1 text-xs font-semibold text-[#0d1c2e] transition hover:border-[#006948] hover:bg-[#85f8c4]/30"
-              >
-                🛣️ Sample Pothole
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  void loadJudgeSample({
-                    url: '/samples/garbage-pile.jpg',
-                    filename: 'garbage-pile.jpg',
-                    note: 'ಕಸದ ರಾಶಿ ರಸ್ತೆ ಬದಿಯಲ್ಲಿ ತುಂಬಿದೆ — Overflowing roadside garbage pile near Jayanagar 4th Block',
-                    lat: 12.925,
-                    lng: 77.5938,
-                    address: '11th Main, Jayanagar 4th Block, Bengaluru',
-                  })
-                }
-                className="rounded-full border border-[#bccac0] bg-white px-2.5 py-1 text-xs font-semibold text-[#0d1c2e] transition hover:border-[#006948] hover:bg-[#85f8c4]/30"
-              >
-                🗑️ Sample Garbage
-              </button>
-              <button
-                type="button"
-                onClick={() =>
-                  void loadJudgeSample({
-                    url: '/samples/non-civic-desk.jpg',
-                    filename: 'non-civic-desk.jpg',
-                    note: 'Testing Stage 1 non-civic spam gate',
-                  })
-                }
-                className="rounded-full border border-[#ba1a1a]/30 bg-white px-2.5 py-1 text-xs font-semibold text-[#93000a] transition hover:bg-[#ffdad6]/60"
-              >
-                🚫 Test Spam Gate
-              </button>
+              <p className="mt-1 text-xs text-[#545f73] dark:text-slate-400">
+                Click the Bengaluru map to drop a pin ({lat.toFixed(5)}, {lng.toFixed(5)}).
+              </p>
+              {gpsStatus && (
+                <p className="mt-1 text-xs font-semibold text-[#006948] dark:text-emerald-400">
+                  {gpsStatus}
+                </p>
+              )}
+
+              <div className="mt-2.5 overflow-hidden rounded-xl border border-[#d5e3fc] dark:border-slate-800">
+                <LeafletMap
+                  mode="picker"
+                  pickedLat={lat}
+                  pickedLng={lng}
+                  onPickLocation={handleMapPick}
+                  heightClass="h-56"
+                />
+              </div>
+
+              <div className="mt-2.5">
+                <label className="block text-xs font-bold uppercase tracking-wider text-[#545f73] dark:text-slate-400">
+                  Landmark / Street Address
+                </label>
+                <div className="relative mt-1">
+                  <MapPin className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[#6d7a72] dark:text-slate-500" />
+                  <input
+                    type="text"
+                    value={readableAddress}
+                    onChange={(e) => setReadableAddress(e.target.value)}
+                    placeholder="e.g. 100 Feet Road near CMH Signal, Indiranagar"
+                    className="w-full rounded-xl border border-[#bccac0] bg-white py-2 pl-9 pr-3 text-sm focus:border-[#006948] focus:outline-none focus:ring-2 focus:ring-[#006948]/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                  />
+                </div>
+              </div>
             </div>
 
-            {/* Multilingual Note + Voice-to-Triage */}
-            <div className="mt-4">
+            {/* (c) Citizen Note + Voice-to-Triage + Run CTA */}
+            <div className="border-t border-[#eff4ff] pt-4 dark:border-slate-800">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <label className="block text-sm font-semibold text-[#0d1c2e]">
+                <label className="block text-sm font-semibold text-[#0d1c2e] dark:text-white">
                   Citizen Note (Optional, any language)
                 </label>
                 {!isRecording ? (
                   <button
                     type="button"
                     onClick={startRecording}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[#006948]/30 bg-[#eff4ff] px-3 py-1 text-xs font-semibold text-[#005137] transition hover:bg-[#dce9ff]"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[#006948]/30 bg-[#eff4ff] px-3 py-1 text-xs font-semibold text-[#005137] transition hover:bg-[#dce9ff] dark:border-emerald-700/60 dark:bg-emerald-950/60 dark:text-emerald-300 dark:hover:bg-emerald-900/60"
                   >
                     <Mic className="h-3.5 w-3.5" />
                     Record Voice Note
@@ -587,7 +670,7 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
                   <button
                     type="button"
                     onClick={stopRecording}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[#ba1a1a]/40 bg-[#ffdad6] px-3 py-1 text-xs font-bold text-[#93000a]"
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[#ba1a1a]/40 bg-[#ffdad6] px-3 py-1 text-xs font-bold text-[#93000a] dark:border-red-800/60 dark:bg-red-950/70 dark:text-red-300"
                   >
                     <span className="h-2 w-2 rounded-full bg-[#ba1a1a] animate-ping" />
                     <Square className="h-3 w-3 fill-current" />
@@ -597,15 +680,15 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
               </div>
 
               {audioBlob && !isRecording && (
-                <div className="mt-2 flex items-center justify-between rounded-xl border border-[#68dba9]/70 bg-[#85f8c4]/40 px-3 py-1.5 text-xs font-semibold text-[#002114]">
+                <div className="mt-2 flex items-center justify-between rounded-xl border border-[#68dba9]/70 bg-[#85f8c4]/40 px-3 py-1.5 text-xs font-semibold text-[#002114] dark:border-emerald-800/60 dark:bg-emerald-950/50 dark:text-emerald-300">
                   <span className="inline-flex items-center gap-1.5">
-                    <Mic className="h-3.5 w-3.5 text-[#005137]" />
+                    <Mic className="h-3.5 w-3.5 text-[#005137] dark:text-emerald-400" />
                     Voice note attached ({recordingSeconds}s)
                   </span>
                   <button
                     type="button"
                     onClick={clearAudio}
-                    className="inline-flex items-center gap-1 rounded-lg bg-white/80 px-2 py-0.5 text-[11px] font-semibold text-[#93000a] hover:bg-white"
+                    className="inline-flex items-center gap-1 rounded-lg bg-white/80 px-2 py-0.5 text-[11px] font-semibold text-[#93000a] hover:bg-white dark:bg-slate-900 dark:text-red-300"
                   >
                     <Trash2 className="h-3 w-3" />
                     Remove / Re-record
@@ -614,195 +697,189 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
               )}
 
               {micError && (
-                <p className="mt-1.5 rounded-lg border border-[#ffb77d] bg-[#ffdcc3]/60 px-2.5 py-1.5 text-xs font-medium text-[#6e3900]">
+                <p className="mt-1.5 rounded-lg border border-[#ffb77d] bg-[#ffdcc3]/60 px-2.5 py-1.5 text-xs font-medium text-[#6e3900] dark:border-amber-800/60 dark:bg-amber-950/50 dark:text-amber-300">
                   {micError}
                 </p>
               )}
+
               <div className="mt-1.5 flex flex-wrap gap-1.5">
                 {MULTILINGUAL_SAMPLES.map((s) => (
                   <button
                     key={s.label}
                     type="button"
                     onClick={() => setCitizenText(s.text)}
-                    className="rounded-full border border-[#d5e3fc] bg-[#eff4ff] px-2.5 py-1 text-xs font-medium text-[#3c475a] hover:border-[#006948]/50 hover:bg-[#dce9ff]"
+                    className="rounded-full border border-[#d5e3fc] bg-[#eff4ff] px-2.5 py-1 text-xs font-medium text-[#3c475a] hover:border-[#006948]/50 hover:bg-[#dce9ff] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
                   >
                     {s.label} sample
                   </button>
                 ))}
               </div>
+
               <textarea
                 rows={2}
                 value={citizenText}
                 onChange={(e) => setCitizenText(e.target.value)}
                 placeholder="Describe the issue in Kannada, Hindi, Tamil, or English..."
-                className="mt-2 w-full rounded-xl border border-[#bccac0] bg-white px-3 py-2 text-sm focus:border-[#006948] focus:outline-none focus:ring-2 focus:ring-[#006948]/20"
+                className="mt-2 w-full rounded-xl border border-[#bccac0] bg-white px-3 py-2 text-sm focus:border-[#006948] focus:outline-none focus:ring-2 focus:ring-[#006948]/20 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
               />
-            </div>
 
-            <div className="mt-3">
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-[#545f73]">
-                Category Hint (Optional, unverified)
-              </label>
-              <select
-                value={categoryHint}
-                onChange={(e) => setCategoryHint(e.target.value)}
-                className="mt-1 w-full rounded-xl border border-[#bccac0] bg-white px-3 py-2 text-sm focus:border-[#006948] focus:outline-none"
-              >
-                <option value="">Let Gemini classify automatically</option>
-                {HINT_CATEGORIES.map((c) => (
-                  <option key={c} value={c}>
-                    {CATEGORY_LABELS[c]}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </section>
+              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2 sm:items-end">
+                <div>
+                  <label className="block text-[11px] font-bold uppercase tracking-wider text-[#545f73] dark:text-slate-400">
+                    Category Hint (Optional)
+                  </label>
+                  <select
+                    value={categoryHint}
+                    onChange={(e) => setCategoryHint(e.target.value)}
+                    className="mt-1 w-full rounded-xl border border-[#bccac0] bg-white px-3 py-2 text-sm focus:border-[#006948] focus:outline-none dark:border-slate-700 dark:bg-slate-950 dark:text-slate-100"
+                  >
+                    <option value="">Auto-classify with Gemini</option>
+                    {HINT_CATEGORIES.map((c) => (
+                      <option key={c} value={c}>
+                        {CATEGORY_LABELS[c]}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-          {/* Step 2: Location */}
-          <section className="rounded-2xl border border-[#bccac0]/60 bg-white p-5 shadow-xs">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="font-display text-base font-bold text-[#0d1c2e]">
-                2. Pin Issue Location
-              </h2>
-              <div className="flex items-center gap-2">
-                <span
-                  className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                    locationSource === 'GPS'
-                      ? 'bg-[#85f8c4] text-[#002114]'
-                      : 'bg-[#eff4ff] text-[#3c475a]'
-                  }`}
-                >
-                  Source: {locationSource}
-                </span>
                 <button
                   type="button"
-                  onClick={handleUseGps}
-                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#233144] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0d1c2e]"
+                  onClick={handleAnalyze}
+                  disabled={analyzing || !photoFile}
+                  className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#006948] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#005137] disabled:cursor-not-allowed disabled:bg-[#d5e0f8] disabled:text-[#586377] dark:bg-emerald-600 dark:hover:bg-emerald-500 dark:disabled:bg-slate-800 dark:disabled:text-slate-500"
                 >
-                  <Crosshair className="h-3.5 w-3.5" />
-                  Use Current GPS
+                  {analyzing ? (
+                    <>
+                      <Loader2 className="h-4 w-4 animate-spin" />
+                      Running Gemini 4 Triage...
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="h-4 w-4 text-[#85f8c4]" />
+                      Run Gemini 4 Triage
+                    </>
+                  )}
                 </button>
               </div>
-            </div>
 
-            <p className="mt-1 text-xs text-[#545f73]">
-              Click anywhere on the Bengaluru map to drop a pin ({lat.toFixed(5)}, {lng.toFixed(5)}
-              ).
-            </p>
-            {gpsStatus && <p className="mt-1 text-xs font-semibold text-[#006948]">{gpsStatus}</p>}
-
-            <div className="mt-3">
-              <LeafletMap
-                mode="picker"
-                pickedLat={lat}
-                pickedLng={lng}
-                onPickLocation={handleMapPick}
-                heightClass="h-64"
-              />
-            </div>
-
-            <div className="mt-3">
-              <label className="block text-sm font-semibold text-[#0d1c2e]">
-                Landmark / Street Address
-              </label>
-              <div className="relative mt-1">
-                <MapPin className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[#6d7a72]" />
-                <input
-                  type="text"
-                  value={readableAddress}
-                  onChange={(e) => setReadableAddress(e.target.value)}
-                  placeholder="e.g. 100 Feet Road near CMH Signal, Indiranagar"
-                  className="w-full rounded-xl border border-[#bccac0] py-2 pl-9 pr-3 text-sm focus:border-[#006948] focus:outline-none focus:ring-2 focus:ring-[#006948]/20"
-                />
-              </div>
+              {error && (
+                <div className="mt-3 rounded-xl border border-[#ba1a1a]/30 bg-[#ffdad6] p-3 text-sm font-semibold text-[#93000a] dark:border-red-800/60 dark:bg-red-950/60 dark:text-red-300">
+                  {error}
+                </div>
+              )}
             </div>
           </section>
-
-          <button
-            type="button"
-            onClick={handleAnalyze}
-            disabled={analyzing || !photoFile}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#233144] px-5 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#0d1c2e] disabled:cursor-not-allowed disabled:bg-[#d5e0f8] disabled:text-[#586377]"
-          >
-            {analyzing ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Analyzing Evidence with Gemini...
-              </>
-            ) : (
-              <>
-                <Sparkles className="h-4 w-4 text-[#68dba9]" />
-                Analyze Evidence with Gemini
-              </>
-            )}
-          </button>
-
-          {error && (
-            <div className="rounded-xl border border-[#ba1a1a]/30 bg-[#ffdad6] p-3.5 text-sm font-semibold text-[#93000a]">
-              {error}
-            </div>
-          )}
         </div>
 
-        {/* Right column: AI Proposal & Citizen Confirmation */}
+        {/* Right Pane: Live AI Triage & Telemetry Console */}
         <div className="lg:col-span-5">
-          <div className="sticky top-24 rounded-2xl border border-[#bccac0]/60 bg-white p-5 shadow-sm">
-            <h2 className="font-display text-base font-bold text-[#0d1c2e]">
-              3. Gemini Proposal &amp; Review
+          <div className="sticky top-20 rounded-2xl border border-[#bccac0]/60 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900/80">
+            <h2 className="font-display text-base font-bold text-[#0d1c2e] dark:text-white">
+              3. Live AI Triage &amp; Telemetry Console
             </h2>
 
             {!analysis ? (
-              <div className="mt-4 rounded-xl border border-dashed border-[#bccac0] bg-[#eff4ff]/70 p-6 text-center text-sm text-[#545f73]">
-                <Upload className="mx-auto h-7 w-7 text-[#6d7a72]" />
-                <p className="mt-2">
-                  Upload a photo, set location, and run Gemini analysis to review the structured
-                  proposal before submitting.
+              <div className="mt-4 space-y-3">
+                <div className="rounded-xl border border-dashed border-[#bccac0] bg-[#eff4ff]/70 p-4 text-xs text-[#545f73] dark:border-slate-700 dark:bg-slate-950/60 dark:text-slate-400">
+                  <div className="flex items-center gap-2 font-bold text-[#0d1c2e] dark:text-white">
+                    <Upload className="h-4 w-4 text-[#006948] dark:text-emerald-400" />
+                    Pre-Flight Readiness Checklist
+                  </div>
+                  <ul className="mt-2.5 space-y-2">
+                    <li className="flex items-center gap-2">
+                      <span
+                        className={`h-2 w-2 rounded-full ${
+                          step1Ready ? 'bg-[#006948] dark:bg-emerald-400' : 'bg-[#bccac0] dark:bg-slate-700'
+                        }`}
+                      />
+                      <span className={step1Ready ? 'font-semibold text-[#0d1c2e] dark:text-slate-200' : ''}>
+                        Street photo attached (EXIF GPS stripped on upload)
+                      </span>
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <span
+                        className={`h-2 w-2 rounded-full ${
+                          readableAddress.trim()
+                            ? 'bg-[#006948] dark:bg-emerald-400'
+                            : 'bg-[#bccac0] dark:bg-slate-700'
+                        }`}
+                      />
+                      <span
+                        className={
+                          readableAddress.trim() ? 'font-semibold text-[#0d1c2e] dark:text-slate-200' : ''
+                        }
+                      >
+                        Bengaluru geo-pin &amp; landmark set
+                      </span>
+                    </li>
+                    <li className="flex items-center gap-2">
+                      <span
+                        className={`h-2 w-2 rounded-full ${
+                          audioBlob || citizenText.trim()
+                            ? 'bg-[#006948] dark:bg-emerald-400'
+                            : 'bg-[#bccac0] dark:bg-slate-700'
+                        }`}
+                      />
+                      <span>
+                        Optional multilingual voice/text note{' '}
+                        {audioBlob ? '(voice attached)' : citizenText.trim() ? '(note attached)' : ''}
+                      </span>
+                    </li>
+                  </ul>
+                </div>
+                <p className="text-center text-xs text-[#545f73] dark:text-slate-500">
+                  Click <strong>Run Gemini 4 Triage</strong> to inspect the structured proposal and
+                  pipeline trace.
                 </p>
               </div>
             ) : (
               <div className="mt-4 space-y-4">
                 {/* Model & Gate Badges */}
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#eff4ff] px-2.5 py-0.5 text-[11px] font-semibold text-[#3c475a]">
-                    <Cpu className="h-3 w-3 text-[#006948]" />
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#eff4ff] px-2.5 py-0.5 text-[11px] font-semibold text-[#3c475a] dark:bg-slate-800 dark:text-slate-300">
+                    <Cpu className="h-3 w-3 text-[#006948] dark:text-emerald-400" />
                     {analysis.model_used || 'gemini'}
                   </span>
                   {analysis.decision_gated && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[#85f8c4]/70 px-2.5 py-0.5 text-[11px] font-bold text-[#002114]">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#85f8c4]/70 px-2.5 py-0.5 text-[11px] font-bold text-[#002114] dark:bg-emerald-950 dark:text-emerald-300">
                       Decisions API Gated
                     </span>
                   )}
-                  <span className="rounded-full bg-[#d5e0f8] px-2.5 py-0.5 text-[11px] font-semibold text-[#3c475a]">
+                  <span className="rounded-full bg-[#d5e0f8] px-2.5 py-0.5 text-[11px] font-semibold text-[#3c475a] dark:bg-slate-800 dark:text-cyan-300">
                     {LANGUAGE_LABELS[analysis.detected_language]}
                   </span>
                 </div>
 
                 {analysis.voice_transcript && (
-                  <div className="rounded-xl border border-[#68dba9]/70 bg-[#85f8c4]/30 p-3 text-xs text-[#002114]">
+                  <div className="rounded-xl border border-[#68dba9]/70 bg-[#85f8c4]/30 p-3 text-xs text-[#002114] dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-200">
                     <div className="flex items-center gap-1.5 font-bold">
-                      <Mic className="h-3.5 w-3.5 text-[#006948]" />
+                      <Mic className="h-3.5 w-3.5 text-[#006948] dark:text-emerald-400" />
                       Voice Transcript (Detected:{' '}
                       {LANGUAGE_NAMES[analysis.detected_language] || analysis.detected_language})
                     </div>
-                    <p className="mt-1 leading-relaxed text-[#0d1c2e]">
+                    <p className="mt-1 leading-relaxed text-[#0d1c2e] dark:text-slate-200">
                       &ldquo;{analysis.voice_transcript}&rdquo;
                     </p>
                   </div>
                 )}
 
                 {/* Category, Severity, Department */}
-                <div className="space-y-2.5 rounded-xl border border-[#d5e3fc] bg-[#eff4ff]/80 p-4">
+                <div className="space-y-2.5 rounded-xl border border-[#d5e3fc] bg-[#eff4ff]/80 p-4 dark:border-slate-800 dark:bg-slate-950/70">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-display text-sm font-bold text-[#0d1c2e]">
+                    <span className="font-display text-sm font-bold text-[#0d1c2e] dark:text-white">
                       {CATEGORY_LABELS[analysis.category]}
                     </span>
                     <SeverityBadge severity={analysis.severity} />
                   </div>
-                  <div className="text-xs text-[#545f73]">
+                  <div className="text-xs text-[#545f73] dark:text-slate-400">
                     Suggested Department:{' '}
-                    <span className="font-semibold text-[#0d1c2e]">{analysis.department}</span>
+                    <span className="font-semibold text-[#0d1c2e] dark:text-slate-200">
+                      {analysis.department}
+                    </span>
                   </div>
-                  <p className="text-sm leading-relaxed text-[#3d4a42]">{analysis.summary_en}</p>
+                  <p className="text-sm leading-relaxed text-[#3d4a42] dark:text-slate-300">
+                    {analysis.summary_en}
+                  </p>
 
                   {/* Confidence bar */}
                   <div>
@@ -890,7 +967,7 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
                       </div>
                     )}
 
-                    <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[#d5e3fc] bg-[#eff4ff] p-3 text-xs font-medium text-[#0d1c2e]">
+                    <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[#d5e3fc] bg-[#eff4ff] p-3 text-xs font-medium text-[#0d1c2e] dark:border-slate-700 dark:bg-slate-950/70 dark:text-slate-200">
                       <input
                         type="checkbox"
                         checked={confirmed}
@@ -904,7 +981,7 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
                       type="button"
                       onClick={handleSubmit}
                       disabled={!confirmed || submitting}
-                      className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#006948] px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#005137] disabled:cursor-not-allowed disabled:bg-[#d5e0f8] disabled:text-[#586377]"
+                      className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#006948] px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#005137] disabled:cursor-not-allowed disabled:bg-[#d5e0f8] disabled:text-[#586377] dark:bg-emerald-600 dark:hover:bg-emerald-500 dark:disabled:bg-slate-800 dark:disabled:text-slate-500"
                     >
                       {submitting ? (
                         <>
@@ -914,7 +991,7 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
                       ) : (
                         <>
                           <CheckCircle2 className="h-4 w-4" />
-                          Confirm &amp; Submit Report
+                          Confirm &amp; Publish Report
                         </>
                       )}
                     </button>
@@ -922,14 +999,14 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
                 )}
 
                 {analysisResult.pipeline_trace && (
-                  <div className="rounded-xl border border-[#bccac0]/70 bg-[#f8f9ff] text-xs">
+                  <div className="rounded-xl border border-[#bccac0]/70 bg-[#f8f9ff] text-xs dark:border-slate-800 dark:bg-slate-950">
                     <button
                       type="button"
                       onClick={() => setTraceOpen((prev) => !prev)}
-                      className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left font-medium text-[#0d1c2e] hover:bg-[#eff4ff]/70 rounded-xl"
+                      className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left font-medium text-[#0d1c2e] hover:bg-[#eff4ff]/70 dark:text-slate-200 dark:hover:bg-slate-900"
                     >
                       <span className="inline-flex items-center gap-1.5 font-mono text-[11px] truncate">
-                        <Zap className="h-3.5 w-3.5 shrink-0 text-[#006948]" />
+                        <Zap className="h-3.5 w-3.5 shrink-0 text-[#006948] dark:text-emerald-400" />
                         <span>
                           {analysisResult.pipeline_trace.total_latency_ms.toLocaleString()}ms &middot;{' '}
                           {analysisResult.pipeline_trace.stage1_gate_model} &rarr;{' '}

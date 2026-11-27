@@ -65,22 +65,24 @@ function MetricsSection({
   const maxCat = Math.max(1, ...categories.map(([, v]) => v));
 
   return (
-    <section className={`rounded-2xl border bg-white p-5 shadow-xs ${accentClass}`}>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#eff4ff] pb-4">
+    <section
+      className={`rounded-2xl border bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900/80 ${accentClass}`}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#eff4ff] pb-4 dark:border-slate-800">
         <div>
-          <h2 className="font-display text-lg font-bold text-[#0d1c2e]">{title}</h2>
-          <p className="text-xs text-[#545f73]">{subtitle}</p>
+          <h2 className="font-display text-lg font-bold text-[#0d1c2e] dark:text-white">{title}</h2>
+          <p className="text-xs text-[#545f73] dark:text-slate-400">{subtitle}</p>
         </div>
         {badge}
       </div>
 
       {/* KPI cards */}
       <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-xl border border-[#d5e3fc] bg-[#eff4ff] p-3.5">
-          <div className="text-[11px] font-bold uppercase tracking-wider text-[#545f73]">
+        <div className="rounded-xl border border-[#d5e3fc] bg-[#eff4ff] p-3.5 dark:border-slate-800 dark:bg-slate-950/60">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-[#545f73] dark:text-slate-400">
             Total Reports
           </div>
-          <div className="font-display mt-1 text-2xl font-extrabold text-[#0d1c2e]">
+          <div className="font-display mt-1 text-2xl font-extrabold text-[#0d1c2e] dark:text-white">
             {metrics.total}
           </div>
         </div>
