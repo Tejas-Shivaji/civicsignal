@@ -57,7 +57,23 @@ export function LeafletMap({
       });
     }
 
+    const invalidateTimer = window.setTimeout(() => {
+      map.invalidateSize();
+    }, 60);
+
+    const observer =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => {
+            map.invalidateSize();
+          })
+        : null;
+    if (observer && containerRef.current) {
+      observer.observe(containerRef.current);
+    }
+
     return () => {
+      window.clearTimeout(invalidateTimer);
+      observer?.disconnect();
       map.remove();
       mapRef.current = null;
       layerRef.current = null;
@@ -95,11 +111,11 @@ export function LeafletMap({
         });
         marker.bindPopup(
           `<div style="min-width:190px;font-size:12px;">
-            <div style="font-weight:700;color:#0f172a;">${t.ticket_id}</div>
-            <div style="color:#334155;margin-top:2px;">${CATEGORY_LABELS[t.category]} &bull; <strong>${t.severity}</strong></div>
-            <div style="color:#475569;margin-top:2px;">${t.readable_address}</div>
-            <div style="margin-top:4px;font-size:11px;color:${t.is_sample ? '#b45309' : '#047857'};font-weight:600;">${sampleTag}</div>
-            <div style="margin-top:2px;font-size:11px;color:#64748b;">Status: ${t.status}</div>
+            <div class="cs-popup-title">${t.ticket_id}</div>
+            <div class="cs-popup-meta">${CATEGORY_LABELS[t.category]} &bull; <strong>${t.severity}</strong></div>
+            <div class="cs-popup-addr">${t.readable_address}</div>
+            <div style="margin-top:4px;font-size:11px;color:${t.is_sample ? '#d97706' : '#10b981'};font-weight:600;">${sampleTag}</div>
+            <div class="cs-popup-status">Status: ${t.status}</div>
           </div>`,
         );
         marker.addTo(layer);
@@ -110,7 +126,7 @@ export function LeafletMap({
   return (
     <div
       ref={containerRef}
-      className={`w-full overflow-hidden rounded-xl border border-slate-200 ${heightClass}`}
+      className={`w-full overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800 ${heightClass}`}
     />
   );
 }

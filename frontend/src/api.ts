@@ -14,8 +14,20 @@ export const API_BASE_URL = (
 
 async function parseError(res: Response): Promise<string> {
   try {
-    const data = (await res.json()) as { detail?: string };
-    if (data.detail) return data.detail;
+    const data = (await res.json()) as {
+      detail?: string | Array<{ loc?: Array<string | number>; msg?: string }>;
+    };
+    if (typeof data.detail === 'string' && data.detail.trim()) {
+      return data.detail;
+    }
+    if (Array.isArray(data.detail) && data.detail.length > 0) {
+      return data.detail
+        .map((item) => {
+          const field = item.loc?.slice(-1)[0];
+          return field ? `${String(field)}: ${item.msg || 'Invalid value'}` : item.msg || 'Invalid input';
+        })
+        .join('; ');
+    }
   } catch {
     // ignore JSON parse failure
   }

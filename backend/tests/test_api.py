@@ -589,3 +589,73 @@ def test_firestore_storage_requires_gcs_bucket(monkeypatch: pytest.MonkeyPatch) 
     ):
         with pytest.raises(RuntimeError, match="GCS_BUCKET_NAME"):
             FirestoreStorage(project_id="demo-proj")
+
+
+def test_cold_start_idempotent_seeding_and_health(tmp_path: Path, client: TestClient) -> None:
+    fresh_dir = tmp_path / "missing_data_dir"
+    assert not fresh_dir.exists()
+    store = LocalStorage(data_dir=fresh_dir)
+    assert fresh_dir.exists()
+    items1, total1 = store.list_tickets(limit=100, is_sample=True)
+    assert total1 == 18
+    assert len(items1) == 18
+
+    # Re-initializing on existing dir must not duplicate seed records
+    store_restarted = LocalStorage(data_dir=fresh_dir)
+    _, total2 = store_restarted.list_tickets(limit=100, is_sample=True)
+    assert total2 == 18
+
+    health = client.get("/health")
+    assert health.status_code == 200
+    assert health.json()["status"] == "ok"
+
+
+def test_coordinate_bounds_whitespace_and_identical_after_photo(client: TestClient) -> None:
+    img_bytes = _make_jpeg_with_exif()
+    ok_analysis = apply_guards(_make_analysis_output())
+
+    # Impossible coordinates rejected on /analyze
+    r_bad_coords = client.post(
+        "/analyze",
+        data={"lat": "999.0", "lng": "77.59"},
+        files={"photo": ("p.jpg", img_bytes, "image/jpeg")},
+    )
+    assert r_bad_coords.status_code == 422
+
+    # Whitespace-only citizen_text normalized to None (not counted as "text" modality)
+    with patch("app.main.analyze_civic_issue", return_value=(ok_analysis, img_bytes, "image/jpeg", "jpg")) as m:
+        r_ws = client.post(
+            "/analyze",
+            data={"citizen_text": "   \t  ", "lat": "12.9716", "lng": "77.5946"},
+            files={"photo": ("p.jpg", img_bytes, "image/jpeg")},
+        )
+        assert r_ws.status_code == 200
+        assert m.call_args.kwargs["citizen_text"] is None
+        assert r_ws.json()["pipeline_trace"]["modalities_used"] == ["image"]
+        sid = r_ws.json()["session_id"]
+
+    # Whitespace-only readable_address rejected with 422
+    r_blank_addr = client.post(
+        "/complaints",
+        json={
+            "session_id": sid,
+            "confirmed": True,
+            "lat": 12.9716,
+            "lng": 77.5946,
+            "location_source": "GPS",
+            "readable_address": "   ",
+        },
+    )
+    assert r_blank_addr.status_code == 422
+
+    # Identical before/after photo returns PARTIAL_FIX without calling Gemini
+    from app.gemini_service import verify_resolution_with_gemini
+
+    verdict, model_used = verify_resolution_with_gemini(
+        before_bytes=img_bytes,
+        before_mime="image/jpeg",
+        after_bytes=img_bytes,
+        after_mime="image/jpeg",
+    )
+    assert verdict.verdict == VerificationVerdict.PARTIAL_FIX
+    assert model_used == "deterministic-diff-guard"

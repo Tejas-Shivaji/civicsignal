@@ -178,13 +178,16 @@ async def analyze_endpoint(
     audio: Optional[UploadFile] = File(default=None),
     citizen_text: Optional[str] = Form(default=None),
     category_hint: Optional[str] = Form(default=None),
-    lat: Optional[float] = Form(default=None),
-    lng: Optional[float] = Form(default=None),
+    lat: Optional[float] = Form(default=None, ge=-90.0, le=90.0),
+    lng: Optional[float] = Form(default=None, ge=-180.0, le=180.0),
     storage: StorageBackend = Depends(get_storage_dep),
 ) -> AnalyzeResponse:
     client_ip = request.client.host if request.client else "unknown"
     rate_limiter.check_and_record(client_ip)
     t_req_start = time.perf_counter()
+
+    clean_citizen_text = citizen_text.strip() if citizen_text and citizen_text.strip() else None
+    clean_category_hint = category_hint.strip() if category_hint and category_hint.strip() else None
 
     raw_bytes = await _read_upload_limited(photo, MAX_IMAGE_BYTES, "Image")
     raw_audio = await _read_upload_limited(audio, MAX_AUDIO_BYTES, "Audio") if audio is not None else None
@@ -192,8 +195,8 @@ async def analyze_endpoint(
     try:
         analysis, clean_bytes, mime_type, ext = analyze_civic_issue(
             raw_bytes,
-            citizen_text=citizen_text,
-            category_hint=category_hint,
+            citizen_text=clean_citizen_text,
+            category_hint=clean_category_hint,
             audio_bytes=raw_audio,
             audio_content_type=audio_ct,
             image_content_type=photo.content_type,
@@ -206,7 +209,7 @@ async def analyze_endpoint(
         photo_bytes=clean_bytes,
         mime_type=mime_type,
         ext=ext,
-        citizen_text=citizen_text,
+        citizen_text=clean_citizen_text,
     )
 
     duplicates_preview: list[DuplicatePreview] = []

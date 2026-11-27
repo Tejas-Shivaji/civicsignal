@@ -69,23 +69,23 @@ export function App() {
   ];
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#f8f9ff] text-[#0d1c2e] transition-colors dark:bg-slate-950 dark:text-slate-100">
+    <div className="flex min-h-screen flex-col overflow-x-hidden bg-[#f8f9ff] text-[#0d1c2e] transition-colors dark:bg-slate-950 dark:text-slate-100">
       {/* Slim Top Compliance Bar */}
       <div className="border-b border-[#006948]/15 bg-[#233144] px-4 py-1.5 text-center text-xs font-medium text-[#eaf1ff] dark:border-slate-800 dark:bg-slate-900 dark:text-slate-300">
         <span className="inline-flex items-center justify-center gap-2">
-          <span className="h-1.5 w-1.5 rounded-full bg-[#68dba9] animate-pulse" />
+          <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#68dba9] animate-pulse" />
           {TRUST_BANNER}
         </span>
       </div>
 
       {/* Single-Row Sticky Navbar */}
       <header className="sticky top-0 z-40 border-b border-[#bccac0]/40 bg-[#f8f9ff]/90 backdrop-blur-xl shadow-[0_1px_8px_rgba(13,28,46,0.04)] dark:border-slate-800 dark:bg-slate-950/90">
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-6 py-3">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:flex-nowrap">
           <div className="flex items-center gap-3 min-w-0">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[#006948] text-white shadow-sm dark:bg-emerald-600">
               <ShieldCheck className="h-5 w-5" />
             </div>
-            <div className="flex items-center gap-2.5 min-w-0">
+            <div className="flex items-center gap-2 min-w-0">
               <h1 className="font-display text-lg font-extrabold tracking-tight text-[#0d1c2e] whitespace-nowrap dark:text-white">
                 CivicSignal
               </h1>
@@ -99,8 +99,8 @@ export function App() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <nav className="flex items-center gap-1 rounded-2xl border border-[#d5e3fc] bg-[#eff4ff] p-1 overflow-x-auto dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex max-w-full items-center gap-2">
+            <nav className="flex max-w-full items-center gap-1 rounded-2xl border border-[#d5e3fc] bg-[#eff4ff] p-1 overflow-x-auto dark:border-slate-800 dark:bg-slate-900">
               {tabs.map((tab) => {
                 const Icon = tab.icon;
                 const active = activeTab === tab.id;

@@ -3,7 +3,7 @@ from __future__ import annotations
 from enum import Enum
 from typing import Optional
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class Category(str, Enum):
@@ -122,6 +122,14 @@ class CreateComplaintRequest(BaseModel):
     lng: float = Field(ge=-180.0, le=180.0)
     location_source: str = Field(min_length=1, max_length=64)
     readable_address: str = Field(min_length=1, max_length=500)
+
+    @field_validator("location_source", "readable_address")
+    @classmethod
+    def _strip_non_empty(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not cleaned:
+            raise ValueError("Field cannot be blank or whitespace only.")
+        return cleaned
 
 
 class Ticket(BaseModel):

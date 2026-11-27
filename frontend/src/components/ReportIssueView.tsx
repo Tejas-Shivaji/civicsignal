@@ -47,6 +47,19 @@ const LANGUAGE_NAMES: Record<string, string> = {
   other: 'Other',
 };
 
+const MAX_RECORDING_SECONDS = 30;
+const PREFERRED_AUDIO_MIMES = [
+  'audio/webm;codecs=opus',
+  'audio/webm',
+  'audio/mp4',
+  'audio/ogg',
+];
+
+function formatTimer(seconds: number): string {
+  const s = Math.max(0, Math.min(MAX_RECORDING_SECONDS, seconds));
+  return `0:${String(s).padStart(2, '0')}`;
+}
+
 const HINT_CATEGORIES: Category[] = [
   'POTHOLE',
   'GARBAGE',
@@ -106,7 +119,13 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
     }
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const recorder = new MediaRecorder(stream);
+      const supportedMime =
+        typeof MediaRecorder.isTypeSupported === 'function'
+          ? PREFERRED_AUDIO_MIMES.find((m) => MediaRecorder.isTypeSupported(m))
+          : undefined;
+      const recorder = supportedMime
+        ? new MediaRecorder(stream, { mimeType: supportedMime })
+        : new MediaRecorder(stream);
       audioChunksRef.current = [];
       recorder.ondataavailable = (ev) => {
         if (ev.data.size > 0) audioChunksRef.current.push(ev.data);
@@ -117,7 +136,7 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
           window.clearInterval(timerRef.current);
           timerRef.current = null;
         }
-        const mime = recorder.mimeType || 'audio/webm';
+        const mime = recorder.mimeType || supportedMime || 'audio/webm';
         const blob = new Blob(audioChunksRef.current, { type: mime });
         if (blob.size > 0) setAudioBlob(blob);
         setIsRecording(false);
@@ -128,7 +147,16 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
       setIsRecording(true);
       recorder.start();
       timerRef.current = window.setInterval(() => {
-        setRecordingSeconds((s) => s + 1);
+        setRecordingSeconds((s) => {
+          const next = s + 1;
+          if (next >= MAX_RECORDING_SECONDS) {
+            if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+              mediaRecorderRef.current.stop();
+            }
+            return MAX_RECORDING_SECONDS;
+          }
+          return next;
+        });
       }, 1000);
     } catch (err) {
       setIsRecording(false);
@@ -674,7 +702,7 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
                   >
                     <span className="h-2 w-2 rounded-full bg-[#ba1a1a] animate-ping" />
                     <Square className="h-3 w-3 fill-current" />
-                    Recording {recordingSeconds}s &bull; Stop
+                    Recording {formatTimer(recordingSeconds)} / 0:{MAX_RECORDING_SECONDS} &bull; Stop
                   </button>
                 )}
               </div>
@@ -751,7 +779,9 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
                   {analyzing ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" />
-                      Running Gemini 4 Triage...
+                      {audioBlob
+                        ? 'Analyzing photo & voice with Gemini 4...'
+                        : 'Analyzing photo with Gemini 4...'}
                     </>
                   ) : (
                     <>
