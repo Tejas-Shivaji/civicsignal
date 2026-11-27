@@ -50,10 +50,7 @@ export function OfficerTriageView({ tickets, onUpdated }: OfficerTriageViewProps
     }
   };
 
-  const handleAfterPhotoVerify = async (ticket: Ticket, e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
+  const runAfterPhotoVerification = async (ticket: Ticket, file: File) => {
     if (!demoToken.trim()) {
       setFeedback({ type: 'err', msg: 'Enter X-Demo-Token first.' });
       return;
@@ -74,6 +71,30 @@ export function OfficerTriageView({ tickets, onUpdated }: OfficerTriageViewProps
       });
     } finally {
       setVerifyingId(null);
+    }
+  };
+
+  const handleAfterPhotoVerify = async (ticket: Ticket, e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    await runAfterPhotoVerification(ticket, file);
+  };
+
+  const handleLoadSampleRepairedRoad = async (ticket: Ticket) => {
+    try {
+      const res = await fetch('/samples/pothole-after-fixed.jpg');
+      if (!res.ok) throw new Error('Failed to load sample repaired road photo.');
+      const blob = await res.blob();
+      const file = new File([blob], 'pothole-after-fixed.jpg', {
+        type: blob.type || 'image/jpeg',
+      });
+      await runAfterPhotoVerification(ticket, file);
+    } catch (err) {
+      setFeedback({
+        type: 'err',
+        msg: err instanceof Error ? err.message : 'Could not load sample repaired road.',
+      });
     }
   };
 
@@ -160,25 +181,35 @@ export function OfficerTriageView({ tickets, onUpdated }: OfficerTriageViewProps
 
                 <div className="flex flex-wrap items-center gap-2">
                   {t.status !== 'RESOLVED' && (
-                    <label
-                      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#006948]/30 bg-[#eff4ff] px-3 py-1.5 text-xs font-semibold text-[#005137] transition hover:bg-[#dce9ff] ${
-                        isVerifying ? 'pointer-events-none opacity-60' : ''
-                      }`}
-                    >
-                      {isVerifying ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Camera className="h-3.5 w-3.5" />
-                      )}
-                      {isVerifying ? 'Verifying…' : 'Upload After Photo & AI Verify'}
-                      <input
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp"
-                        className="sr-only"
+                    <>
+                      <label
+                        className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#006948]/30 bg-[#eff4ff] px-3 py-1.5 text-xs font-semibold text-[#005137] transition hover:bg-[#dce9ff] ${
+                          isVerifying ? 'pointer-events-none opacity-60' : ''
+                        }`}
+                      >
+                        {isVerifying ? (
+                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        ) : (
+                          <Camera className="h-3.5 w-3.5" />
+                        )}
+                        {isVerifying ? 'Verifying…' : 'Upload After Photo & AI Verify'}
+                        <input
+                          type="file"
+                          accept="image/jpeg,image/png,image/webp"
+                          className="sr-only"
+                          disabled={isVerifying}
+                          onChange={(e) => handleAfterPhotoVerify(t, e)}
+                        />
+                      </label>
+                      <button
+                        type="button"
                         disabled={isVerifying}
-                        onChange={(e) => handleAfterPhotoVerify(t, e)}
-                      />
-                    </label>
+                        onClick={() => void handleLoadSampleRepairedRoad(t)}
+                        className="inline-flex items-center gap-1 rounded-xl border border-[#bccac0] bg-white px-2.5 py-1.5 text-xs font-semibold text-[#3c475a] transition hover:border-[#006948]/40 hover:bg-[#eff4ff] disabled:opacity-60"
+                      >
+                        Load Sample Repaired Road
+                      </button>
+                    </>
                   )}
                   <select
                     value={selected}

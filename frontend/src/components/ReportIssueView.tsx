@@ -175,6 +175,38 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
     setError(null);
   };
 
+  const loadJudgeSample = async (sample: {
+    url: string;
+    filename: string;
+    note: string;
+    lat?: number;
+    lng?: number;
+    address?: string;
+  }) => {
+    setError(null);
+    setAnalysisResult(null);
+    setConfirmed(false);
+    setReceipt(null);
+    try {
+      const res = await fetch(sample.url);
+      if (!res.ok) throw new Error('Failed to load sample image');
+      const blob = await res.blob();
+      const file = new File([blob], sample.filename, { type: blob.type || 'image/jpeg' });
+      setPhotoFile(file);
+      setPhotoPreview(URL.createObjectURL(file));
+      setCitizenText(sample.note);
+      if (sample.lat !== undefined && sample.lng !== undefined) {
+        setLat(sample.lat);
+        setLng(sample.lng);
+        setLocationSource('MANUAL');
+        setGpsStatus(null);
+      }
+      if (sample.address) setReadableAddress(sample.address);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not load sample photo.');
+    }
+  };
+
   const handleUseGps = () => {
     if (!navigator.geolocation) {
       setGpsStatus('Geolocation not supported by this browser.');
@@ -483,6 +515,58 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
                 </div>
               </div>
             )}
+
+            {/* Judge Quick-Test Sandbox Bar */}
+            <div className="mt-3 flex flex-wrap items-center gap-1.5 rounded-xl border border-[#d5e3fc] bg-[#eff4ff]/70 px-3 py-2">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#545f73] mr-1">
+                Judge Quick-Test:
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  void loadJudgeSample({
+                    url: '/samples/pothole-before.jpg',
+                    filename: 'pothole-before.jpg',
+                    note: 'Deep waterlogged pothole on 100 Feet Road near Indiranagar metro causing two-wheeler skids',
+                    lat: 12.9784,
+                    lng: 77.6408,
+                    address: '100 Feet Road, Indiranagar, Bengaluru',
+                  })
+                }
+                className="rounded-full border border-[#bccac0] bg-white px-2.5 py-1 text-xs font-semibold text-[#0d1c2e] transition hover:border-[#006948] hover:bg-[#85f8c4]/30"
+              >
+                🛣️ Sample Pothole
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  void loadJudgeSample({
+                    url: '/samples/garbage-pile.jpg',
+                    filename: 'garbage-pile.jpg',
+                    note: 'ಕಸದ ರಾಶಿ ರಸ್ತೆ ಬದಿಯಲ್ಲಿ ತುಂಬಿದೆ — Overflowing roadside garbage pile near Jayanagar 4th Block',
+                    lat: 12.925,
+                    lng: 77.5938,
+                    address: '11th Main, Jayanagar 4th Block, Bengaluru',
+                  })
+                }
+                className="rounded-full border border-[#bccac0] bg-white px-2.5 py-1 text-xs font-semibold text-[#0d1c2e] transition hover:border-[#006948] hover:bg-[#85f8c4]/30"
+              >
+                🗑️ Sample Garbage
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  void loadJudgeSample({
+                    url: '/samples/non-civic-desk.jpg',
+                    filename: 'non-civic-desk.jpg',
+                    note: 'Testing Stage 1 non-civic spam gate',
+                  })
+                }
+                className="rounded-full border border-[#ba1a1a]/30 bg-white px-2.5 py-1 text-xs font-semibold text-[#93000a] transition hover:bg-[#ffdad6]/60"
+              >
+                🚫 Test Spam Gate
+              </button>
+            </div>
 
             {/* Multilingual Note + Voice-to-Triage */}
             <div className="mt-4">
