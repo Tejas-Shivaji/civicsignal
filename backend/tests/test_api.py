@@ -333,3 +333,36 @@ def test_analyze_rate_limit(client: TestClient) -> None:
             assert r.status_code == 200
         r11 = client.post("/analyze", files={"photo": ("p.jpg", img_bytes, "image/jpeg")})
         assert r11.status_code == 429
+
+
+def test_spa_static_serving_does_not_shadow_api(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    from fastapi import FastAPI
+    from app.main import mount_spa, resolve_static_dir
+
+    static_dir = tmp_path / "static"
+    assets_dir = static_dir / "assets"
+    assets_dir.mkdir(parents=True)
+    (static_dir / "index.html").write_text("<html><body>CivicSignal SPA</body></html>", encoding="utf-8")
+    (assets_dir / "app.js").write_text("console.log('ok');", encoding="utf-8")
+
+    monkeypatch.setenv("STATIC_DIR", str(static_dir))
+    resolved = resolve_static_dir()
+    assert resolved == static_dir.resolve()
+
+    spa_app = FastAPI()
+
+    @spa_app.get("/health")
+    def _health() -> dict[str, str]:
+        return {"status": "ok"}
+
+    mount_spa(spa_app, resolved)
+    spa_client = TestClient(spa_app)
+
+    assert spa_client.get("/health").json() == {"status": "ok"}
+    assert spa_client.get("/openapi.json").status_code == 200
+    assert spa_client.get("/docs").status_code == 200
+    assert spa_client.get("/").status_code == 200
+    assert "CivicSignal SPA" in spa_client.get("/").text
+    assert "CivicSignal SPA" in spa_client.get("/feed").text
+    assert spa_client.get("/assets/app.js").status_code == 200
+    assert spa_client.get("/complaints/nonexistent/foo").status_code == 404

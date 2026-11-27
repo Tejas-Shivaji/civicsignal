@@ -11,6 +11,8 @@ from typing import Optional
 from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Query, Request, Response, UploadFile, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.gemini_service import ImageValidationError, analyze_civic_issue
 from app.schemas import (
@@ -87,9 +89,12 @@ def set_storage_for_testing(storage: Optional[StorageBackend]) -> None:
 
 app = FastAPI(title="CivicSignal API", version="1.0.0")
 
+_allowed_origins_raw = os.getenv("ALLOWED_ORIGINS", "http://localhost:5173")
+_allowed_origins = [origin.strip() for origin in _allowed_origins_raw.split(",") if origin.strip()]
+
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    allow_origins=_allowed_origins,
     allow_credentials=False,
     allow_methods=["GET", "POST", "PATCH", "OPTIONS"],
     allow_headers=["Content-Type", "X-Demo-Token"],
@@ -323,3 +328,47 @@ def dashboard_summary(
         real=_compute_metrics(real_tickets),
         sample=_compute_metrics(sample_tickets),
     )
+
+
+_API_RESERVED_PREFIXES = ("health", "analyze", "complaints", "dashboard", "docs", "redoc", "openapi.json")
+
+
+def resolve_static_dir() -> Optional[Path]:
+    """Resolve the built frontend static directory from STATIC_DIR or standard local paths."""
+    env_dir = os.getenv("STATIC_DIR")
+    candidates = [
+        Path(env_dir) if env_dir else None,
+        Path(__file__).resolve().parent.parent / "static",
+        Path(__file__).resolve().parent.parent.parent / "frontend" / "dist",
+    ]
+    for candidate in candidates:
+        if candidate and candidate.is_dir() and (candidate / "index.html").is_file():
+            return candidate.resolve()
+    return None
+
+
+def mount_spa(target_app: FastAPI, static_dir: Path) -> None:
+    """Mount built frontend assets and register SPA fallback without shadowing API/doc routes."""
+    resolved_root = static_dir.resolve()
+    assets_dir = resolved_root / "assets"
+    if assets_dir.is_dir():
+        target_app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="spa-assets")
+
+    @target_app.get("/{full_path:path}", include_in_schema=False)
+    def serve_spa(full_path: str) -> FileResponse:
+        clean_path = full_path.lstrip("/")
+        first_segment = clean_path.split("/", 1)[0]
+        if first_segment in _API_RESERVED_PREFIXES:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found.")
+
+        if clean_path:
+            candidate = (resolved_root / clean_path).resolve()
+            if candidate.is_relative_to(resolved_root) and candidate.is_file():
+                return FileResponse(candidate)
+
+        return FileResponse(resolved_root / "index.html")
+
+
+_static_dir = resolve_static_dir()
+if _static_dir is not None:
+    mount_spa(app, _static_dir)
