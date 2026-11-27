@@ -56,26 +56,39 @@ export function App() {
   ];
 
   return (
-    <div className="flex min-h-screen flex-col bg-slate-50 text-slate-900">
-      {/* Top Trust Banner */}
-      <div className="border-b border-blue-200 bg-blue-50 px-4 py-2 text-center text-xs font-medium text-blue-900">
-        {TRUST_BANNER}
+    <div className="flex min-h-screen flex-col bg-[#f8f9ff] text-[#0d1c2e]">
+      {/* Top Honesty / Protocol Banner */}
+      <div className="border-b border-[#006948]/15 bg-[#233144] px-4 py-2 text-center text-xs font-medium text-[#eaf1ff]">
+        <span className="inline-flex items-center justify-center gap-2">
+          <span className="h-1.5 w-1.5 rounded-full bg-[#68dba9] animate-pulse" />
+          {TRUST_BANNER}
+        </span>
       </div>
 
-      {/* Header & Tabs */}
-      <header className="border-b border-slate-200 bg-white">
-        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-900 text-white">
+      {/* Frosted Glass Header & Navigation */}
+      <header className="sticky top-0 z-40 border-b border-[#bccac0]/40 bg-[#f8f9ff]/85 backdrop-blur-xl shadow-[0_1px_8px_rgba(13,28,46,0.04)]">
+        <div className="mx-auto flex max-w-6xl flex-col gap-3 px-4 py-3.5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#006948] text-white shadow-sm">
               <ShieldCheck className="h-5 w-5" />
             </div>
             <div>
-              <h1 className="text-lg font-extrabold tracking-tight text-slate-900">CivicSignal</h1>
-              <p className="text-xs text-slate-500">Bengaluru Civic Triage &amp; Accountability</p>
+              <div className="flex items-center gap-2">
+                <h1 className="font-display text-lg font-extrabold tracking-tight text-[#0d1c2e]">
+                  CivicSignal
+                </h1>
+                <span className="inline-flex items-center gap-1 rounded-full bg-[#d5e3fc] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#006948]">
+                  <span className="h-1.5 w-1.5 rounded-full bg-[#006948] animate-pulse" />
+                  Bengaluru
+                </span>
+              </div>
+              <p className="text-xs font-medium text-[#545f73]">
+                Civic Triage &amp; Ward Accountability
+              </p>
             </div>
           </div>
 
-          <nav className="flex flex-wrap gap-1.5">
+          <nav className="flex flex-wrap gap-1.5 rounded-2xl bg-[#eff4ff] p-1 border border-[#d5e3fc]">
             {tabs.map((tab) => {
               const Icon = tab.icon;
               const active = activeTab === tab.id;
@@ -84,10 +97,10 @@ export function App() {
                   key={tab.id}
                   type="button"
                   onClick={() => setActiveTab(tab.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold transition ${
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition-all ${
                     active
-                      ? 'bg-slate-900 text-white shadow-xs'
-                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                      ? 'bg-[#006948] text-white shadow-sm'
+                      : 'text-[#545f73] hover:bg-white/70 hover:text-[#0d1c2e]'
                   }`}
                 >
                   <Icon className="h-3.5 w-3.5" />
@@ -118,8 +131,8 @@ export function App() {
         )}
       </main>
 
-      {/* Footer Trust Banner */}
-      <footer className="border-t border-slate-200 bg-white px-4 py-4 text-center text-xs text-slate-500">
+      {/* Footer Honesty Banner */}
+      <footer className="border-t border-[#bccac0]/40 bg-[#eff4ff] px-4 py-4 text-center text-xs font-medium text-[#3c475a]">
         {TRUST_BANNER}
       </footer>
     </div>

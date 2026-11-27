@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Copy, List, Map as MapIcon, MapPin, RefreshCw } from 'lucide-react';
+import { Copy, FlaskConical, List, Map as MapIcon, MapPin, RefreshCw } from 'lucide-react';
 import { getPhotoUrl } from '../api';
 import {
   CATEGORY_LABELS,
@@ -26,6 +26,9 @@ export function PublicFeedView({ tickets, loading, onRefresh }: PublicFeedViewPr
   const [statusFilter, setStatusFilter] = useState<TicketStatus | ''>('');
   const [sourceFilter, setSourceFilter] = useState<'all' | 'live' | 'sample'>('all');
 
+  const liveCount = useMemo(() => tickets.filter((t) => !t.is_sample).length, [tickets]);
+  const sampleCount = useMemo(() => tickets.filter((t) => t.is_sample).length, [tickets]);
+
   const filtered = useMemo(() => {
     return tickets.filter((t) => {
       if (categoryFilter && t.category !== categoryFilter) return false;
@@ -39,27 +42,96 @@ export function PublicFeedView({ tickets, loading, onRefresh }: PublicFeedViewPr
 
   return (
     <div className="space-y-4">
-      {/* Controls */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            value={sourceFilter}
-            onChange={(e) => setSourceFilter(e.target.value as 'all' | 'live' | 'sample')}
-            className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700"
-          >
-            <option value="all">All Sources ({tickets.length})</option>
-            <option value="live">
-              Live Submissions ({tickets.filter((t) => !t.is_sample).length})
-            </option>
-            <option value="sample">
-              Sample Demo Data ({tickets.filter((t) => t.is_sample).length})
-            </option>
-          </select>
+      {/* Source Filter Pills + Controls */}
+      <div className="space-y-3 rounded-2xl border border-[#bccac0]/60 bg-white p-4 shadow-xs">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setSourceFilter('all')}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                sourceFilter === 'all'
+                  ? 'bg-[#006948] text-white shadow-xs'
+                  : 'bg-[#eff4ff] text-[#3d4a42] hover:bg-[#dce9ff]'
+              }`}
+            >
+              <span>All Records</span>
+              <span className="rounded-full bg-black/10 px-1.5 py-0.5 text-[10px] font-bold">
+                {tickets.length}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSourceFilter('live')}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                sourceFilter === 'live'
+                  ? 'bg-[#006948] text-white shadow-xs'
+                  : 'bg-[#eff4ff] text-[#3d4a42] hover:bg-[#dce9ff]'
+              }`}
+            >
+              <span className="h-2 w-2 rounded-full bg-[#68dba9] animate-pulse" />
+              <span>Verified Live</span>
+              <span className="rounded-full bg-white/80 px-1.5 py-0.5 text-[10px] font-bold text-[#005137]">
+                {liveCount}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSourceFilter('sample')}
+              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                sourceFilter === 'sample'
+                  ? 'bg-[#8d4b00] text-white shadow-xs'
+                  : 'bg-[#eff4ff] text-[#3d4a42] hover:bg-[#dce9ff]'
+              }`}
+            >
+              <FlaskConical className="h-3.5 w-3.5" />
+              <span>Sample Demo</span>
+              <span className="rounded-full bg-white/80 px-1.5 py-0.5 text-[10px] font-bold text-[#6e3900]">
+                {sampleCount}
+              </span>
+            </button>
+          </div>
 
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onRefresh}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#bccac0] bg-white px-3 py-1.5 text-xs font-semibold text-[#3c475a] hover:bg-[#eff4ff]"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+              Refresh
+            </button>
+            <div className="inline-flex rounded-xl border border-[#d5e3fc] bg-[#eff4ff] p-0.5">
+              <button
+                type="button"
+                onClick={() => setViewMode('list')}
+                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold ${
+                  viewMode === 'list' ? 'bg-white text-[#0d1c2e] shadow-xs' : 'text-[#545f73]'
+                }`}
+              >
+                <List className="h-3.5 w-3.5" />
+                List
+              </button>
+              <button
+                type="button"
+                onClick={() => setViewMode('map')}
+                className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold ${
+                  viewMode === 'map' ? 'bg-white text-[#0d1c2e] shadow-xs' : 'text-[#545f73]'
+                }`}
+              >
+                <MapIcon className="h-3.5 w-3.5" />
+                Map
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Attribute Filters */}
+        <div className="flex flex-wrap items-center gap-2 border-t border-[#eff4ff] pt-3">
           <select
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value as Category | '')}
-            className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700"
+            className="rounded-xl border border-[#bccac0] bg-white px-3 py-1.5 text-xs font-medium text-[#3c475a]"
           >
             <option value="">All Categories</option>
             {(Object.keys(CATEGORY_LABELS) as Category[])
@@ -74,7 +146,7 @@ export function PublicFeedView({ tickets, loading, onRefresh }: PublicFeedViewPr
           <select
             value={severityFilter}
             onChange={(e) => setSeverityFilter(e.target.value as Severity | '')}
-            className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700"
+            className="rounded-xl border border-[#bccac0] bg-white px-3 py-1.5 text-xs font-medium text-[#3c475a]"
           >
             <option value="">All Severities</option>
             <option value="HIGH">HIGH</option>
@@ -85,7 +157,7 @@ export function PublicFeedView({ tickets, loading, onRefresh }: PublicFeedViewPr
           <select
             value={statusFilter}
             onChange={(e) => setStatusFilter(e.target.value as TicketStatus | '')}
-            className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-medium text-slate-700"
+            className="rounded-xl border border-[#bccac0] bg-white px-3 py-1.5 text-xs font-medium text-[#3c475a]"
           >
             <option value="">All Statuses</option>
             <option value="SUBMITTED">SUBMITTED</option>
@@ -93,46 +165,13 @@ export function PublicFeedView({ tickets, loading, onRefresh }: PublicFeedViewPr
             <option value="RESOLVED">RESOLVED</option>
           </select>
         </div>
-
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={onRefresh}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-            Refresh
-          </button>
-          <div className="inline-flex rounded-xl border border-slate-300 bg-slate-100 p-0.5">
-            <button
-              type="button"
-              onClick={() => setViewMode('list')}
-              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold ${
-                viewMode === 'list' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
-              }`}
-            >
-              <List className="h-3.5 w-3.5" />
-              List
-            </button>
-            <button
-              type="button"
-              onClick={() => setViewMode('map')}
-              className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-semibold ${
-                viewMode === 'map' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600'
-              }`}
-            >
-              <MapIcon className="h-3.5 w-3.5" />
-              Map
-            </button>
-          </div>
-        </div>
       </div>
 
       {viewMode === 'map' ? (
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600">
-            <span>Showing {filtered.length} tickets on Bengaluru map</span>
-            <div className="flex items-center gap-3">
+        <div className="rounded-2xl border border-[#bccac0]/60 bg-white p-4 shadow-xs">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 text-xs text-[#545f73]">
+            <span className="font-medium">Showing {filtered.length} tickets on Bengaluru map</span>
+            <div className="flex items-center gap-3 font-semibold">
               <span className="inline-flex items-center gap-1">
                 <span className="h-2.5 w-2.5 rounded-full bg-red-600" /> HIGH
               </span>
@@ -149,7 +188,7 @@ export function PublicFeedView({ tickets, loading, onRefresh }: PublicFeedViewPr
       ) : (
         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
           {filtered.length === 0 ? (
-            <div className="col-span-full rounded-2xl border border-dashed border-slate-300 bg-white p-8 text-center text-sm text-slate-500">
+            <div className="col-span-full rounded-2xl border border-dashed border-[#bccac0] bg-white p-8 text-center text-sm text-[#545f73]">
               No tickets match the selected filters.
             </div>
           ) : (
@@ -159,24 +198,24 @@ export function PublicFeedView({ tickets, loading, onRefresh }: PublicFeedViewPr
               return (
                 <article
                   key={t.ticket_id}
-                  className="flex flex-col justify-between rounded-2xl border border-slate-200 bg-white p-4 shadow-sm"
+                  className="flex flex-col justify-between rounded-2xl border border-[#bccac0]/60 bg-white p-4 shadow-xs transition hover:shadow-md"
                 >
                   <div>
                     <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-mono text-sm font-bold text-slate-900">
+                      <span className="font-mono text-sm font-bold text-[#0d1c2e]">
                         {t.ticket_id}
                       </span>
                       <SampleBadge isSample={t.is_sample} />
                     </div>
 
-                    <div className="mt-2 flex flex-wrap items-center gap-1.5">
-                      <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-semibold text-slate-800">
+                    <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                      <span className="rounded-md bg-[#eff4ff] px-2.5 py-0.5 text-xs font-semibold text-[#0d1c2e]">
                         {CATEGORY_LABELS[t.category]}
                       </span>
                       <SeverityBadge severity={t.severity} />
                       <StatusBadge status={t.status} />
                       {t.duplicate_flag && (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-purple-200 bg-purple-50 px-2 py-0.5 text-xs font-medium text-purple-800">
+                        <span className="inline-flex items-center gap-1 rounded-full border border-[#8d4b00]/30 bg-[#ffdcc3] px-2 py-0.5 text-[11px] font-semibold text-[#6e3900]">
                           <Copy className="h-3 w-3" />
                           Possible Duplicate ({t.possible_duplicate_ids.length})
                         </span>
@@ -184,7 +223,7 @@ export function PublicFeedView({ tickets, loading, onRefresh }: PublicFeedViewPr
                     </div>
 
                     {photoSrc && (
-                      <div className="mt-3 overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
+                      <div className="mt-3 overflow-hidden rounded-xl border border-[#d5e3fc] bg-[#eff4ff]">
                         <img
                           src={photoSrc}
                           alt={t.summary_en}
@@ -194,22 +233,22 @@ export function PublicFeedView({ tickets, loading, onRefresh }: PublicFeedViewPr
                       </div>
                     )}
 
-                    <p className="mt-3 text-sm text-slate-700">{t.summary_en}</p>
+                    <p className="mt-3 text-sm leading-relaxed text-[#3d4a42]">{t.summary_en}</p>
 
-                    <div className="mt-2.5 space-y-1 text-xs text-slate-600">
+                    <div className="mt-3 space-y-1 text-xs text-[#545f73]">
                       <div className="flex items-start gap-1.5">
-                        <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
+                        <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#006948]" />
                         <span>
                           {t.readable_address} &bull; Ward:{' '}
-                          <strong className="text-slate-800">{t.ward}</strong>
+                          <strong className="text-[#0d1c2e]">{t.ward}</strong>
                         </span>
                       </div>
-                      <div>Department: {t.department}</div>
+                      <div className="font-medium">Department: {t.department}</div>
                     </div>
                   </div>
 
                   {/* Status Timeline */}
-                  <div className="mt-4 border-t border-slate-100 pt-3">
+                  <div className="mt-4 border-t border-[#eff4ff] pt-3">
                     <div className="grid grid-cols-3 gap-2 text-[11px]">
                       {TIMELINE_STEPS.map((step, idx) => {
                         const done = idx <= activeStep;
@@ -219,14 +258,14 @@ export function PublicFeedView({ tickets, loading, onRefresh }: PublicFeedViewPr
                               className={`h-1.5 rounded-full ${
                                 done
                                   ? step === 'RESOLVED'
-                                    ? 'bg-emerald-500'
-                                    : 'bg-blue-600'
-                                  : 'bg-slate-200'
+                                    ? 'bg-[#006948]'
+                                    : 'bg-[#233144]'
+                                  : 'bg-[#d5e3fc]'
                               }`}
                             />
                             <div
-                              className={`font-medium ${
-                                done ? 'text-slate-800' : 'text-slate-400'
+                              className={`font-semibold ${
+                                done ? 'text-[#0d1c2e]' : 'text-[#6d7a72]'
                               }`}
                             >
                               {step.replace('_', ' ')}

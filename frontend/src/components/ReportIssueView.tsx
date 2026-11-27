@@ -176,65 +176,71 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
 
   if (receipt) {
     return (
-      <div className="mx-auto max-w-2xl rounded-2xl border border-emerald-200 bg-white p-6 shadow-sm">
+      <div className="mx-auto max-w-2xl rounded-2xl border border-[#68dba9]/60 bg-white p-6 shadow-sm">
         <div className="flex items-start justify-between gap-3">
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-100 text-emerald-700">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#85f8c4] text-[#002114]">
               <CheckCircle2 className="h-6 w-6" />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-slate-900">Report Recorded</h2>
-              <p className="text-sm text-slate-600">Immutable public record created.</p>
+              <h2 className="font-display text-lg font-bold text-[#0d1c2e]">Report Recorded</h2>
+              <p className="text-sm text-[#545f73]">Immutable public record created.</p>
             </div>
           </div>
           <SampleBadge isSample={receipt.is_sample} />
         </div>
 
-        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4">
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#d5e3fc] bg-[#eff4ff] p-4">
           <div>
-            <div className="text-xs font-medium uppercase tracking-wide text-slate-500">
+            <div className="text-[11px] font-bold uppercase tracking-wider text-[#545f73]">
               Ticket ID
             </div>
-            <div className="mt-0.5 font-mono text-xl font-bold text-slate-900">
+            <div className="mt-0.5 font-mono text-xl font-bold text-[#0d1c2e]">
               {receipt.ticket_id}
             </div>
           </div>
           <button
             type="button"
             onClick={() => copyTicketId(receipt.ticket_id)}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-100"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-[#bccac0] bg-white px-3 py-1.5 text-sm font-semibold text-[#0d1c2e] hover:bg-[#e6eeff]"
           >
-            {copied ? <Check className="h-4 w-4 text-emerald-600" /> : <Copy className="h-4 w-4" />}
+            {copied ? <Check className="h-4 w-4 text-[#006948]" /> : <Copy className="h-4 w-4" />}
             {copied ? 'Copied' : 'Copy ID'}
           </button>
         </div>
 
         <dl className="mt-4 grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
-          <div className="rounded-lg bg-slate-50 p-3">
-            <dt className="text-xs text-slate-500">Category &amp; Severity</dt>
-            <dd className="mt-1 flex items-center gap-2 font-medium text-slate-900">
+          <div className="rounded-xl bg-[#eff4ff]/70 p-3.5 border border-[#d5e3fc]/70">
+            <dt className="text-[11px] font-semibold uppercase tracking-wide text-[#545f73]">
+              Category &amp; Severity
+            </dt>
+            <dd className="mt-1 flex items-center gap-2 font-semibold text-[#0d1c2e]">
               {CATEGORY_LABELS[receipt.category]}
               <SeverityBadge severity={receipt.severity} />
             </dd>
           </div>
-          <div className="rounded-lg bg-slate-50 p-3">
-            <dt className="text-xs text-slate-500">Department &amp; Ward</dt>
-            <dd className="mt-1 font-medium text-slate-900">
+          <div className="rounded-xl bg-[#eff4ff]/70 p-3.5 border border-[#d5e3fc]/70">
+            <dt className="text-[11px] font-semibold uppercase tracking-wide text-[#545f73]">
+              Department &amp; Ward
+            </dt>
+            <dd className="mt-1 font-semibold text-[#0d1c2e]">
               {receipt.department} &bull; Ward: {receipt.ward}
             </dd>
           </div>
-          <div className="rounded-lg bg-slate-50 p-3 sm:col-span-2">
-            <dt className="text-xs text-slate-500">Location ({receipt.location_source})</dt>
-            <dd className="mt-1 font-medium text-slate-900">
+          <div className="rounded-xl bg-[#eff4ff]/70 p-3.5 border border-[#d5e3fc]/70 sm:col-span-2">
+            <dt className="text-[11px] font-semibold uppercase tracking-wide text-[#545f73]">
+              Location ({receipt.location_source})
+            </dt>
+            <dd className="mt-1 font-semibold text-[#0d1c2e]">
               {receipt.readable_address} ({receipt.lat.toFixed(5)}, {receipt.lng.toFixed(5)})
             </dd>
           </div>
         </dl>
 
         {receipt.duplicate_flag && (
-          <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900">
+          <div className="mt-4 rounded-xl border border-[#ffb77d] bg-[#ffdcc3]/60 p-3 text-sm text-[#6e3900]">
             Flagged as possible duplicate of:{' '}
-            <span className="font-mono font-semibold">
+            <span className="font-mono font-bold">
               {receipt.possible_duplicate_ids.join(', ')}
             </span>{' '}
             (recorded separately for transparency, never merged).
@@ -245,7 +251,7 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
           <button
             type="button"
             onClick={onNavigateFeed}
-            className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-sm font-semibold text-white hover:bg-slate-800"
+            className="inline-flex items-center gap-2 rounded-xl bg-[#006948] px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#005137]"
           >
             <ExternalLink className="h-4 w-4" />
             View in Public Feed
@@ -258,7 +264,7 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
               setCitizenText('');
               setCategoryHint('');
             }}
-            className="inline-flex items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            className="inline-flex items-center gap-2 rounded-xl border border-[#bccac0] bg-white px-4 py-2.5 text-sm font-semibold text-[#3c475a] hover:bg-[#eff4ff]"
           >
             Report Another Issue
           </button>
@@ -277,347 +283,408 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
     (analysis.review_status === 'OK' || analysis.review_status === 'CONFIRM');
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-      {/* Left column: Evidence & Location */}
-      <div className="space-y-5 lg:col-span-7">
-        {/* Step 1: Photo */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-bold text-slate-900">1. Upload Photo Evidence</h2>
-            <span className="text-xs text-slate-500">JPEG / PNG / WebP &le; 8MB</span>
-          </div>
-
-          {!photoPreview ? (
-            <label className="mt-3 flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center transition hover:border-blue-400 hover:bg-blue-50/40">
-              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-blue-100 text-blue-700">
-                <Camera className="h-6 w-6" />
-              </div>
-              <span className="mt-3 text-sm font-semibold text-slate-800">
-                Tap to capture or choose photo
-              </span>
-              <span className="mt-1 text-xs text-slate-500">
-                EXIF GPS metadata is automatically stripped on the server
-              </span>
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                capture="environment"
-                onChange={handlePhotoChange}
-                className="hidden"
-              />
-            </label>
-          ) : (
-            <div className="mt-3 space-y-3">
-              <div className="relative overflow-hidden rounded-xl border border-slate-200 bg-slate-100">
-                <img
-                  src={photoPreview}
-                  alt="Uploaded civic issue preview"
-                  className="max-h-64 w-full object-contain"
-                />
-              </div>
-              <div className="flex items-center justify-between text-xs text-slate-600">
-                <span className="truncate font-medium">{photoFile?.name}</span>
-                <button
-                  type="button"
-                  onClick={resetPhoto}
-                  className="inline-flex items-center gap-1 font-semibold text-blue-700 hover:underline"
-                >
-                  <RotateCcw className="h-3.5 w-3.5" />
-                  Change photo
-                </button>
-              </div>
-            </div>
-          )}
-
-          {/* Multilingual Note */}
-          <div className="mt-4">
-            <label className="block text-sm font-semibold text-slate-800">
-              Citizen Note (Optional, any language)
-            </label>
-            <div className="mt-1.5 flex flex-wrap gap-1.5">
-              {MULTILINGUAL_SAMPLES.map((s) => (
-                <button
-                  key={s.label}
-                  type="button"
-                  onClick={() => setCitizenText(s.text)}
-                  className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700 hover:border-blue-300 hover:bg-blue-50"
-                >
-                  {s.label} sample
-                </button>
-              ))}
-            </div>
-            <textarea
-              rows={2}
-              value={citizenText}
-              onChange={(e) => setCitizenText(e.target.value)}
-              placeholder="Describe the issue in Kannada, Hindi, Tamil, or English..."
-              className="mt-2 w-full rounded-xl border border-slate-300 px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
-            />
-          </div>
-
-          <div className="mt-3">
-            <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Category Hint (Optional, unverified)
-            </label>
-            <select
-              value={categoryHint}
-              onChange={(e) => setCategoryHint(e.target.value)}
-              className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm focus:border-blue-500 focus:outline-none"
-            >
-              <option value="">Let Gemini classify automatically</option>
-              {HINT_CATEGORIES.map((c) => (
-                <option key={c} value={c}>
-                  {CATEGORY_LABELS[c]}
-                </option>
-              ))}
-            </select>
-          </div>
-        </section>
-
-        {/* Step 2: Location */}
-        <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-base font-bold text-slate-900">2. Pin Issue Location</h2>
-            <div className="flex items-center gap-2">
-              <span
-                className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
-                  locationSource === 'GPS'
-                    ? 'bg-emerald-100 text-emerald-800'
-                    : 'bg-slate-100 text-slate-700'
-                }`}
-              >
-                Source: {locationSource}
-              </span>
-              <button
-                type="button"
-                onClick={handleUseGps}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-blue-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-blue-700"
-              >
-                <Crosshair className="h-3.5 w-3.5" />
-                Use Current GPS
-              </button>
-            </div>
-          </div>
-
-          <p className="mt-1 text-xs text-slate-500">
-            Click anywhere on the Bengaluru map to drop a pin ({lat.toFixed(5)}, {lng.toFixed(5)}).
-          </p>
-          {gpsStatus && <p className="mt-1 text-xs font-medium text-blue-700">{gpsStatus}</p>}
-
-          <div className="mt-3">
-            <LeafletMap
-              mode="picker"
-              pickedLat={lat}
-              pickedLng={lng}
-              onPickLocation={handleMapPick}
-              heightClass="h-64"
-            />
-          </div>
-
-          <div className="mt-3">
-            <label className="block text-sm font-semibold text-slate-800">
-              Landmark / Street Address
-            </label>
-            <div className="relative mt-1">
-              <MapPin className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
-              <input
-                type="text"
-                value={readableAddress}
-                onChange={(e) => setReadableAddress(e.target.value)}
-                placeholder="e.g. 100 Feet Road near CMH Signal, Indiranagar"
-                className="w-full rounded-xl border border-slate-300 py-2 pl-9 pr-3 text-sm focus:border-blue-500 focus:outline-none"
-              />
-            </div>
-          </div>
-        </section>
-
-        <button
-          type="button"
-          onClick={handleAnalyze}
-          disabled={analyzing || !photoFile}
-          className="flex w-full items-center justify-center gap-2 rounded-2xl bg-slate-900 px-5 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-300"
+    <div className="space-y-5">
+      {/* 3-Step Civic Progress Header */}
+      <div className="grid grid-cols-3 gap-2 rounded-2xl border border-[#d5e3fc] bg-white p-3 shadow-xs">
+        <div
+          className={`flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold ${
+            photoFile ? 'bg-[#85f8c4]/50 text-[#002114]' : 'bg-[#eff4ff] text-[#545f73]'
+          }`}
         >
-          {analyzing ? (
-            <>
-              <Loader2 className="h-4 w-4 animate-spin" />
-              Analyzing Evidence with Gemini...
-            </>
-          ) : (
-            <>
-              <Sparkles className="h-4 w-4" />
-              Analyze Evidence with Gemini
-            </>
-          )}
-        </button>
-
-        {error && (
-          <div className="rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm font-medium text-red-800">
-            {error}
-          </div>
-        )}
+          <span
+            className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold ${
+              photoFile ? 'bg-[#006948] text-white' : 'bg-[#d5e3fc] text-[#3c475a]'
+            }`}
+          >
+            {photoFile ? '✓' : '1'}
+          </span>
+          <span className="truncate">Evidence Photo</span>
+        </div>
+        <div
+          className={`flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold ${
+            readableAddress.trim()
+              ? 'bg-[#85f8c4]/50 text-[#002114]'
+              : 'bg-[#eff4ff] text-[#545f73]'
+          }`}
+        >
+          <span
+            className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold ${
+              readableAddress.trim() ? 'bg-[#006948] text-white' : 'bg-[#d5e3fc] text-[#3c475a]'
+            }`}
+          >
+            {readableAddress.trim() ? '✓' : '2'}
+          </span>
+          <span className="truncate">Geo-Pin Location</span>
+        </div>
+        <div
+          className={`flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold ${
+            analysis ? 'bg-[#006948]/10 text-[#006948]' : 'bg-[#eff4ff] text-[#545f73]'
+          }`}
+        >
+          <span
+            className={`flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold ${
+              analysis ? 'bg-[#006948] text-white' : 'bg-[#d5e3fc] text-[#3c475a]'
+            }`}
+          >
+            3
+          </span>
+          <span className="truncate">Gemini &amp; Confirm</span>
+        </div>
       </div>
 
-      {/* Right column: AI Proposal & Citizen Confirmation */}
-      <div className="lg:col-span-5">
-        <div className="sticky top-6 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-          <h2 className="text-base font-bold text-slate-900">3. Gemini Proposal &amp; Review</h2>
-
-          {!analysis ? (
-            <div className="mt-4 rounded-xl border border-dashed border-slate-200 bg-slate-50 p-6 text-center text-sm text-slate-500">
-              <Upload className="mx-auto h-7 w-7 text-slate-400" />
-              <p className="mt-2">
-                Upload a photo, set location, and run Gemini analysis to review the structured
-                proposal before submitting.
-              </p>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        {/* Left column: Evidence & Location */}
+        <div className="space-y-5 lg:col-span-7">
+          {/* Step 1: Photo */}
+          <section className="rounded-2xl border border-[#bccac0]/60 bg-white p-5 shadow-xs">
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-base font-bold text-[#0d1c2e]">
+                1. Upload Photo Evidence
+              </h2>
+              <span className="rounded-full bg-[#eff4ff] px-2.5 py-0.5 text-[11px] font-semibold text-[#545f73]">
+                JPEG / PNG / WebP &le; 8MB
+              </span>
             </div>
-          ) : (
-            <div className="mt-4 space-y-4">
-              {/* Model & Gate Badges */}
-              <div className="flex flex-wrap items-center gap-2">
-                <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
-                  <Cpu className="h-3 w-3" />
-                  {analysis.model_used || 'gemini'}
+
+            {!photoPreview ? (
+              <label className="mt-3 flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-[#bccac0] bg-[#eff4ff]/60 px-4 py-8 text-center transition hover:border-[#006948] hover:bg-[#eff4ff]">
+                <div className="flex h-12 w-12 items-center justify-center rounded-full bg-[#85f8c4] text-[#005137]">
+                  <Camera className="h-6 w-6" />
+                </div>
+                <span className="mt-3 text-sm font-semibold text-[#0d1c2e]">
+                  Tap to capture or choose photo
                 </span>
-                {analysis.decision_gated && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-blue-50 px-2.5 py-0.5 text-xs font-medium text-blue-700">
-                    Decisions API Gated
-                  </span>
-                )}
-                <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-xs font-medium text-slate-700">
-                  {LANGUAGE_LABELS[analysis.detected_language]}
+                <span className="mt-1 text-xs text-[#545f73]">
+                  EXIF GPS metadata is automatically stripped on the server
                 </span>
-              </div>
-
-              {/* Category, Severity, Department */}
-              <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2.5">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-sm font-bold text-slate-900">
-                    {CATEGORY_LABELS[analysis.category]}
-                  </span>
-                  <SeverityBadge severity={analysis.severity} />
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  capture="environment"
+                  onChange={handlePhotoChange}
+                  className="hidden"
+                />
+              </label>
+            ) : (
+              <div className="mt-3 space-y-3">
+                <div className="relative overflow-hidden rounded-xl border border-[#d5e3fc] bg-[#eff4ff]">
+                  <img
+                    src={photoPreview}
+                    alt="Uploaded civic issue preview"
+                    className="max-h-64 w-full object-contain"
+                  />
                 </div>
-                <div className="text-xs text-slate-600">
-                  Suggested Department:{' '}
-                  <span className="font-semibold text-slate-900">{analysis.department}</span>
-                </div>
-                <p className="text-sm text-slate-700">{analysis.summary_en}</p>
-
-                {/* Confidence bar */}
-                <div>
-                  <div className="flex justify-between text-xs text-slate-600">
-                    <span>Confidence</span>
-                    <span className="font-semibold">{Math.round(analysis.confidence * 100)}%</span>
-                  </div>
-                  <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-slate-200">
-                    <div
-                      className={`h-full rounded-full ${
-                        analysis.confidence >= 0.75
-                          ? 'bg-emerald-500'
-                          : analysis.confidence >= 0.55
-                            ? 'bg-amber-500'
-                            : 'bg-red-500'
-                      }`}
-                      style={{ width: `${Math.round(analysis.confidence * 100)}%` }}
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Guard: RETAKE_PHOTO or NOT_CIVIC */}
-              {blockedRetakeOrNotCivic && (
-                <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-900">
-                  <div className="flex items-center gap-2 font-bold">
-                    <AlertOctagon className="h-4 w-4 text-red-600" />
-                    Submission Blocked ({analysis.review_status})
-                  </div>
-                  <p className="mt-1 text-xs">
-                    {analysis.retake_reason ||
-                      'Photo does not show a valid municipal civic issue or lacks clarity.'}
-                  </p>
+                <div className="flex items-center justify-between text-xs text-[#545f73]">
+                  <span className="truncate font-medium">{photoFile?.name}</span>
                   <button
                     type="button"
                     onClick={resetPhoto}
-                    className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-red-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-800"
+                    className="inline-flex items-center gap-1 font-semibold text-[#006948] hover:underline"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
-                    Upload Another Photo
+                    Change photo
                   </button>
                 </div>
-              )}
+              </div>
+            )}
 
-              {/* Guard: MANUAL_REVIEW */}
-              {blockedManualReview && (
-                <div className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
-                  <div className="flex items-center gap-2 font-bold">
-                    <ShieldAlert className="h-4 w-4 text-amber-600" />
-                    Low Confidence — Auto-Submit Blocked
-                  </div>
-                  <p className="mt-1 text-xs">
-                    Confidence is below 55%. Please upload a clearer, closer photo of the issue.
-                  </p>
+            {/* Multilingual Note */}
+            <div className="mt-4">
+              <label className="block text-sm font-semibold text-[#0d1c2e]">
+                Citizen Note (Optional, any language)
+              </label>
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {MULTILINGUAL_SAMPLES.map((s) => (
                   <button
+                    key={s.label}
                     type="button"
-                    onClick={resetPhoto}
-                    className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-amber-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-amber-800"
+                    onClick={() => setCitizenText(s.text)}
+                    className="rounded-full border border-[#d5e3fc] bg-[#eff4ff] px-2.5 py-1 text-xs font-medium text-[#3c475a] hover:border-[#006948]/50 hover:bg-[#dce9ff]"
                   >
-                    <RotateCcw className="h-3.5 w-3.5" />
-                    Upload Another Photo
+                    {s.label} sample
                   </button>
-                </div>
-              )}
+                ))}
+              </div>
+              <textarea
+                rows={2}
+                value={citizenText}
+                onChange={(e) => setCitizenText(e.target.value)}
+                placeholder="Describe the issue in Kannada, Hindi, Tamil, or English..."
+                className="mt-2 w-full rounded-xl border border-[#bccac0] bg-white px-3 py-2 text-sm focus:border-[#006948] focus:outline-none focus:ring-2 focus:ring-[#006948]/20"
+              />
+            </div>
 
-              {/* Guard: OK or CONFIRM */}
-              {canProceedSubmit && (
-                <div className="space-y-3">
-                  {analysisResult.duplicates_preview.length > 0 && (
-                    <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
-                      <div className="font-bold">
-                        Nearby Similar Reports ({analysisResult.duplicates_preview.length} within
-                        100m, 7 days)
-                      </div>
-                      <ul className="mt-1 space-y-1">
-                        {analysisResult.duplicates_preview.map((d) => (
-                          <li key={d.ticket_id}>
-                            <span className="font-mono font-semibold">{d.ticket_id}</span> &bull;{' '}
-                            {d.distance_m}m away &bull; {d.status}
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
+            <div className="mt-3">
+              <label className="block text-[11px] font-bold uppercase tracking-wider text-[#545f73]">
+                Category Hint (Optional, unverified)
+              </label>
+              <select
+                value={categoryHint}
+                onChange={(e) => setCategoryHint(e.target.value)}
+                className="mt-1 w-full rounded-xl border border-[#bccac0] bg-white px-3 py-2 text-sm focus:border-[#006948] focus:outline-none"
+              >
+                <option value="">Let Gemini classify automatically</option>
+                {HINT_CATEGORIES.map((c) => (
+                  <option key={c} value={c}>
+                    {CATEGORY_LABELS[c]}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </section>
 
-                  <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs text-slate-700">
-                    <input
-                      type="checkbox"
-                      checked={confirmed}
-                      onChange={(e) => setConfirmed(e.target.checked)}
-                      className="mt-0.5 h-4 w-4 rounded border-slate-300 text-blue-600"
-                    />
-                    <span>I confirm this civic issue and location are accurate</span>
-                  </label>
+          {/* Step 2: Location */}
+          <section className="rounded-2xl border border-[#bccac0]/60 bg-white p-5 shadow-xs">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-display text-base font-bold text-[#0d1c2e]">
+                2. Pin Issue Location
+              </h2>
+              <div className="flex items-center gap-2">
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                    locationSource === 'GPS'
+                      ? 'bg-[#85f8c4] text-[#002114]'
+                      : 'bg-[#eff4ff] text-[#3c475a]'
+                  }`}
+                >
+                  Source: {locationSource}
+                </span>
+                <button
+                  type="button"
+                  onClick={handleUseGps}
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-[#233144] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#0d1c2e]"
+                >
+                  <Crosshair className="h-3.5 w-3.5" />
+                  Use Current GPS
+                </button>
+              </div>
+            </div>
 
-                  <button
-                    type="button"
-                    onClick={handleSubmit}
-                    disabled={!confirmed || submitting}
-                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-sm font-bold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300"
-                  >
-                    {submitting ? (
-                      <>
-                        <Loader2 className="h-4 w-4 animate-spin" />
-                        Recording Report...
-                      </>
-                    ) : (
-                      <>
-                        <CheckCircle2 className="h-4 w-4" />
-                        Confirm &amp; Submit Report
-                      </>
-                    )}
-                  </button>
-                </div>
-              )}
+            <p className="mt-1 text-xs text-[#545f73]">
+              Click anywhere on the Bengaluru map to drop a pin ({lat.toFixed(5)}, {lng.toFixed(5)}
+              ).
+            </p>
+            {gpsStatus && <p className="mt-1 text-xs font-semibold text-[#006948]">{gpsStatus}</p>}
+
+            <div className="mt-3">
+              <LeafletMap
+                mode="picker"
+                pickedLat={lat}
+                pickedLng={lng}
+                onPickLocation={handleMapPick}
+                heightClass="h-64"
+              />
+            </div>
+
+            <div className="mt-3">
+              <label className="block text-sm font-semibold text-[#0d1c2e]">
+                Landmark / Street Address
+              </label>
+              <div className="relative mt-1">
+                <MapPin className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[#6d7a72]" />
+                <input
+                  type="text"
+                  value={readableAddress}
+                  onChange={(e) => setReadableAddress(e.target.value)}
+                  placeholder="e.g. 100 Feet Road near CMH Signal, Indiranagar"
+                  className="w-full rounded-xl border border-[#bccac0] py-2 pl-9 pr-3 text-sm focus:border-[#006948] focus:outline-none focus:ring-2 focus:ring-[#006948]/20"
+                />
+              </div>
+            </div>
+          </section>
+
+          <button
+            type="button"
+            onClick={handleAnalyze}
+            disabled={analyzing || !photoFile}
+            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#233144] px-5 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#0d1c2e] disabled:cursor-not-allowed disabled:bg-[#d5e0f8] disabled:text-[#586377]"
+          >
+            {analyzing ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" />
+                Analyzing Evidence with Gemini...
+              </>
+            ) : (
+              <>
+                <Sparkles className="h-4 w-4 text-[#68dba9]" />
+                Analyze Evidence with Gemini
+              </>
+            )}
+          </button>
+
+          {error && (
+            <div className="rounded-xl border border-[#ba1a1a]/30 bg-[#ffdad6] p-3.5 text-sm font-semibold text-[#93000a]">
+              {error}
             </div>
           )}
+        </div>
+
+        {/* Right column: AI Proposal & Citizen Confirmation */}
+        <div className="lg:col-span-5">
+          <div className="sticky top-24 rounded-2xl border border-[#bccac0]/60 bg-white p-5 shadow-sm">
+            <h2 className="font-display text-base font-bold text-[#0d1c2e]">
+              3. Gemini Proposal &amp; Review
+            </h2>
+
+            {!analysis ? (
+              <div className="mt-4 rounded-xl border border-dashed border-[#bccac0] bg-[#eff4ff]/70 p-6 text-center text-sm text-[#545f73]">
+                <Upload className="mx-auto h-7 w-7 text-[#6d7a72]" />
+                <p className="mt-2">
+                  Upload a photo, set location, and run Gemini analysis to review the structured
+                  proposal before submitting.
+                </p>
+              </div>
+            ) : (
+              <div className="mt-4 space-y-4">
+                {/* Model & Gate Badges */}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#eff4ff] px-2.5 py-0.5 text-[11px] font-semibold text-[#3c475a]">
+                    <Cpu className="h-3 w-3 text-[#006948]" />
+                    {analysis.model_used || 'gemini'}
+                  </span>
+                  {analysis.decision_gated && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-[#85f8c4]/70 px-2.5 py-0.5 text-[11px] font-bold text-[#002114]">
+                      Decisions API Gated
+                    </span>
+                  )}
+                  <span className="rounded-full bg-[#d5e0f8] px-2.5 py-0.5 text-[11px] font-semibold text-[#3c475a]">
+                    {LANGUAGE_LABELS[analysis.detected_language]}
+                  </span>
+                </div>
+
+                {/* Category, Severity, Department */}
+                <div className="space-y-2.5 rounded-xl border border-[#d5e3fc] bg-[#eff4ff]/80 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-display text-sm font-bold text-[#0d1c2e]">
+                      {CATEGORY_LABELS[analysis.category]}
+                    </span>
+                    <SeverityBadge severity={analysis.severity} />
+                  </div>
+                  <div className="text-xs text-[#545f73]">
+                    Suggested Department:{' '}
+                    <span className="font-semibold text-[#0d1c2e]">{analysis.department}</span>
+                  </div>
+                  <p className="text-sm leading-relaxed text-[#3d4a42]">{analysis.summary_en}</p>
+
+                  {/* Confidence bar */}
+                  <div>
+                    <div className="flex justify-between text-xs text-[#545f73]">
+                      <span className="font-medium">AI Confidence</span>
+                      <span className="font-bold text-[#0d1c2e]">
+                        {Math.round(analysis.confidence * 100)}%
+                      </span>
+                    </div>
+                    <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-[#d5e3fc]">
+                      <div
+                        className={`h-full rounded-full ${
+                          analysis.confidence >= 0.75
+                            ? 'bg-[#006948]'
+                            : analysis.confidence >= 0.55
+                              ? 'bg-[#8d4b00]'
+                              : 'bg-[#ba1a1a]'
+                        }`}
+                        style={{ width: `${Math.round(analysis.confidence * 100)}%` }}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Guard: RETAKE_PHOTO or NOT_CIVIC */}
+                {blockedRetakeOrNotCivic && (
+                  <div className="rounded-xl border border-[#ba1a1a]/30 bg-[#ffdad6] p-4 text-sm text-[#93000a]">
+                    <div className="flex items-center gap-2 font-bold">
+                      <AlertOctagon className="h-4 w-4 text-[#ba1a1a]" />
+                      Submission Blocked ({analysis.review_status})
+                    </div>
+                    <p className="mt-1 text-xs">
+                      {analysis.retake_reason ||
+                        'Photo does not show a valid municipal civic issue or lacks clarity.'}
+                    </p>
+                    <button
+                      type="button"
+                      onClick={resetPhoto}
+                      className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-[#ba1a1a] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#93000a]"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      Upload Another Photo
+                    </button>
+                  </div>
+                )}
+
+                {/* Guard: MANUAL_REVIEW */}
+                {blockedManualReview && (
+                  <div className="rounded-xl border border-[#ffb77d] bg-[#ffdcc3] p-4 text-sm text-[#6e3900]">
+                    <div className="flex items-center gap-2 font-bold">
+                      <ShieldAlert className="h-4 w-4 text-[#8d4b00]" />
+                      Low Confidence — Auto-Submit Blocked
+                    </div>
+                    <p className="mt-1 text-xs">
+                      Confidence is below 55%. Please upload a clearer, closer photo of the issue.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={resetPhoto}
+                      className="mt-3 inline-flex items-center gap-1.5 rounded-lg bg-[#8d4b00] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#6e3900]"
+                    >
+                      <RotateCcw className="h-3.5 w-3.5" />
+                      Upload Another Photo
+                    </button>
+                  </div>
+                )}
+
+                {/* Guard: OK or CONFIRM */}
+                {canProceedSubmit && (
+                  <div className="space-y-3">
+                    {analysisResult.duplicates_preview.length > 0 && (
+                      <div className="rounded-xl border border-[#ffb77d] bg-[#ffdcc3]/70 p-3 text-xs text-[#6e3900]">
+                        <div className="font-bold">
+                          Nearby Similar Reports ({analysisResult.duplicates_preview.length} within
+                          100m, 7 days)
+                        </div>
+                        <ul className="mt-1 space-y-1">
+                          {analysisResult.duplicates_preview.map((d) => (
+                            <li key={d.ticket_id}>
+                              <span className="font-mono font-semibold">{d.ticket_id}</span> &bull;{' '}
+                              {d.distance_m}m away &bull; {d.status}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[#d5e3fc] bg-[#eff4ff] p-3 text-xs font-medium text-[#0d1c2e]">
+                      <input
+                        type="checkbox"
+                        checked={confirmed}
+                        onChange={(e) => setConfirmed(e.target.checked)}
+                        className="mt-0.5 h-4 w-4 rounded border-[#bccac0] accent-[#006948]"
+                      />
+                      <span>I confirm this civic issue and location are accurate</span>
+                    </label>
+
+                    <button
+                      type="button"
+                      onClick={handleSubmit}
+                      disabled={!confirmed || submitting}
+                      className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#006948] px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#005137] disabled:cursor-not-allowed disabled:bg-[#d5e0f8] disabled:text-[#586377]"
+                    >
+                      {submitting ? (
+                        <>
+                          <Loader2 className="h-4 w-4 animate-spin" />
+                          Recording Report...
+                        </>
+                      ) : (
+                        <>
+                          <CheckCircle2 className="h-4 w-4" />
+                          Confirm &amp; Submit Report
+                        </>
+                      )}
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </div>

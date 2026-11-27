@@ -39,6 +39,7 @@ function MetricsSection({
   sectionTickets,
   showWards,
   accentClass,
+  barColorClass,
 }: {
   title: string;
   subtitle: string;
@@ -47,6 +48,7 @@ function MetricsSection({
   sectionTickets: Ticket[];
   showWards: boolean;
   accentClass: string;
+  barColorClass: string;
 }) {
   const openCount = metrics.total - metrics.resolved_count;
   const medianHours = useMemo(() => medianResolutionHours(sectionTickets), [sectionTickets]);
@@ -63,36 +65,46 @@ function MetricsSection({
   const maxCat = Math.max(1, ...categories.map(([, v]) => v));
 
   return (
-    <section className={`rounded-2xl border bg-white p-5 shadow-sm ${accentClass}`}>
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-4">
+    <section className={`rounded-2xl border bg-white p-5 shadow-xs ${accentClass}`}>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#eff4ff] pb-4">
         <div>
-          <h2 className="text-lg font-bold text-slate-900">{title}</h2>
-          <p className="text-xs text-slate-500">{subtitle}</p>
+          <h2 className="font-display text-lg font-bold text-[#0d1c2e]">{title}</h2>
+          <p className="text-xs text-[#545f73]">{subtitle}</p>
         </div>
         {badge}
       </div>
 
       {/* KPI cards */}
       <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-xl bg-slate-50 p-3">
-          <div className="text-xs text-slate-500">Total Reports</div>
-          <div className="mt-1 text-2xl font-bold text-slate-900">{metrics.total}</div>
+        <div className="rounded-xl border border-[#d5e3fc] bg-[#eff4ff] p-3.5">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-[#545f73]">
+            Total Reports
+          </div>
+          <div className="font-display mt-1 text-2xl font-extrabold text-[#0d1c2e]">
+            {metrics.total}
+          </div>
         </div>
-        <div className="rounded-xl bg-amber-50 p-3">
-          <div className="flex items-center gap-1 text-xs text-amber-700">
+        <div className="rounded-xl border border-[#ffb77d]/60 bg-[#ffdcc3]/60 p-3.5">
+          <div className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-[#6e3900]">
             <Clock className="h-3.5 w-3.5" /> Open
           </div>
-          <div className="mt-1 text-2xl font-bold text-amber-900">{openCount}</div>
+          <div className="font-display mt-1 text-2xl font-extrabold text-[#2f1500]">
+            {openCount}
+          </div>
         </div>
-        <div className="rounded-xl bg-emerald-50 p-3">
-          <div className="flex items-center gap-1 text-xs text-emerald-700">
+        <div className="rounded-xl border border-[#68dba9]/60 bg-[#85f8c4]/55 p-3.5">
+          <div className="flex items-center gap-1 text-[11px] font-bold uppercase tracking-wider text-[#005137]">
             <CheckCircle2 className="h-3.5 w-3.5" /> Resolved
           </div>
-          <div className="mt-1 text-2xl font-bold text-emerald-900">{metrics.resolved_count}</div>
+          <div className="font-display mt-1 text-2xl font-extrabold text-[#002114]">
+            {metrics.resolved_count}
+          </div>
         </div>
-        <div className="rounded-xl bg-blue-50 p-3">
-          <div className="text-xs text-blue-700">Median Resolution</div>
-          <div className="mt-1 text-2xl font-bold text-blue-900">
+        <div className="rounded-xl border border-[#233144]/15 bg-[#233144] p-3.5 text-[#eaf1ff]">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-[#68dba9]">
+            Median Resolution
+          </div>
+          <div className="font-display mt-1 text-2xl font-extrabold">
             {medianHours !== null ? `${medianHours}h` : '—'}
           </div>
         </div>
@@ -101,24 +113,24 @@ function MetricsSection({
       <div className="mt-5 grid grid-cols-1 gap-5 md:grid-cols-2">
         {/* Category Breakdown */}
         <div>
-          <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wide text-slate-500">
-            <BarChart3 className="h-3.5 w-3.5" /> Category Breakdown
+          <h3 className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-[#545f73]">
+            <BarChart3 className="h-3.5 w-3.5 text-[#006948]" /> Category Breakdown
           </h3>
           {categories.length === 0 ? (
-            <p className="mt-2 text-xs text-slate-400">No records yet.</p>
+            <p className="mt-2 text-xs text-[#6d7a72]">No records yet.</p>
           ) : (
-            <div className="mt-2.5 space-y-2">
+            <div className="mt-2.5 space-y-2.5">
               {categories.map(([cat, count]) => (
                 <div key={cat}>
                   <div className="flex justify-between text-xs">
-                    <span className="font-medium text-slate-700">
+                    <span className="font-medium text-[#3d4a42]">
                       {CATEGORY_LABELS[cat as Category] || cat}
                     </span>
-                    <span className="font-semibold text-slate-900">{count}</span>
+                    <span className="font-bold text-[#0d1c2e]">{count}</span>
                   </div>
-                  <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-slate-100">
+                  <div className="mt-1 h-2 w-full overflow-hidden rounded-full bg-[#eff4ff]">
                     <div
-                      className="h-full rounded-full bg-slate-800"
+                      className={`h-full rounded-full ${barColorClass}`}
                       style={{ width: `${Math.round((count / maxCat) * 100)}%` }}
                     />
                   </div>
@@ -131,14 +143,17 @@ function MetricsSection({
         {/* Severity Distribution & Ward Breakdown */}
         <div className="space-y-4">
           <div>
-            <h3 className="text-xs font-bold uppercase tracking-wide text-slate-500">
+            <h3 className="text-[11px] font-bold uppercase tracking-wider text-[#545f73]">
               Severity Distribution
             </h3>
             <div className="mt-2 grid grid-cols-3 gap-2">
               {(['HIGH', 'MEDIUM', 'LOW'] as const).map((sev) => (
-                <div key={sev} className="rounded-lg border border-slate-200 bg-slate-50 p-2.5 text-center">
-                  <div className="text-[11px] font-semibold text-slate-500">{sev}</div>
-                  <div className="mt-0.5 text-lg font-bold text-slate-900">
+                <div
+                  key={sev}
+                  className="rounded-xl border border-[#d5e3fc] bg-[#eff4ff]/80 p-2.5 text-center"
+                >
+                  <div className="text-[11px] font-bold text-[#545f73]">{sev}</div>
+                  <div className="font-display mt-0.5 text-lg font-extrabold text-[#0d1c2e]">
                     {metrics.by_severity[sev] || 0}
                   </div>
                 </div>
@@ -148,16 +163,16 @@ function MetricsSection({
 
           {showWards && (
             <div>
-              <h3 className="text-xs font-bold uppercase tracking-wide text-slate-500">
+              <h3 className="text-[11px] font-bold uppercase tracking-wider text-[#545f73]">
                 Ward Breakdown (Sample Dataset)
               </h3>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {wardCounts.map(([ward, count]) => (
                   <span
                     key={ward}
-                    className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-medium text-slate-700"
+                    className="rounded-lg border border-[#d5e3fc] bg-[#eff4ff] px-2.5 py-1 text-xs font-medium text-[#3c475a]"
                   >
-                    {ward}: <strong>{count}</strong>
+                    {ward}: <strong className="text-[#0d1c2e]">{count}</strong>
                   </span>
                 ))}
               </div>
@@ -172,7 +187,7 @@ function MetricsSection({
 export function DashboardView({ summary, tickets, loading }: DashboardViewProps) {
   if (loading && !summary) {
     return (
-      <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+      <div className="rounded-2xl border border-[#bccac0]/60 bg-white p-8 text-center text-sm text-[#545f73]">
         Loading accountability metrics...
       </div>
     );
@@ -180,7 +195,7 @@ export function DashboardView({ summary, tickets, loading }: DashboardViewProps)
 
   if (!summary) {
     return (
-      <div className="rounded-2xl border border-red-200 bg-red-50 p-6 text-sm text-red-800">
+      <div className="rounded-2xl border border-[#ba1a1a]/30 bg-[#ffdad6] p-6 text-sm font-semibold text-[#93000a]">
         Unable to load dashboard summary.
       </div>
     );
@@ -195,30 +210,32 @@ export function DashboardView({ summary, tickets, loading }: DashboardViewProps)
         title="Live Citizen Submissions"
         subtitle="Verified real-time reports submitted via CivicSignal (strictly separated from sample data)"
         badge={
-          <span className="inline-flex items-center gap-1 rounded-full border border-emerald-300 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-800">
-            <ShieldCheck className="h-3.5 w-3.5" />
-            Live Production Metrics
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#68dba9]/60 bg-[#85f8c4]/70 px-3 py-1 text-xs font-bold text-[#002114]">
+            <ShieldCheck className="h-3.5 w-3.5 text-[#005137]" />
+            Verified Live Submission
           </span>
         }
         metrics={summary.real}
         sectionTickets={realTickets}
         showWards={false}
-        accentClass="border-emerald-200"
+        accentClass="border-[#68dba9]/60"
+        barColorClass="bg-[#006948]"
       />
 
       <MetricsSection
         title="Bengaluru Sample Dataset (18 Records)"
         subtitle="Pre-seeded demonstration records across 6 Bengaluru wards (never merged with live metrics)"
         badge={
-          <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-800">
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-[#ffb77d]/70 bg-[#ffdcc3]/80 px-3 py-1 text-xs font-bold text-[#6e3900]">
             <FlaskConical className="h-3.5 w-3.5" />
-            Sample Demo Dataset
+            Sample Demo Record
           </span>
         }
         metrics={summary.sample}
         sectionTickets={sampleTickets}
         showWards={true}
-        accentClass="border-amber-200"
+        accentClass="border-[#ffb77d]/60"
+        barColorClass="bg-[#8d4b00]"
       />
     </div>
   );

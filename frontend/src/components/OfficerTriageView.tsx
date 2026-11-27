@@ -51,15 +51,17 @@ export function OfficerTriageView({ tickets, onUpdated }: OfficerTriageViewProps
 
   return (
     <div className="space-y-4">
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="rounded-2xl border border-[#bccac0]/60 bg-white p-5 shadow-xs">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-slate-900 text-white">
-              <Shield className="h-4 w-4" />
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#233144] text-[#68dba9]">
+              <Shield className="h-5 w-5" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-slate-900">Officer Triage (Demo Mode)</h2>
-              <p className="text-xs text-slate-500">
+              <h2 className="font-display text-base font-bold text-[#0d1c2e]">
+                Officer Triage (Demo Mode)
+              </h2>
+              <p className="text-xs text-[#545f73]">
                 Updates reflect immediately in Public Feed and Accountability Dashboard.
               </p>
             </div>
@@ -67,17 +69,17 @@ export function OfficerTriageView({ tickets, onUpdated }: OfficerTriageViewProps
         </div>
 
         <div className="mt-4">
-          <label className="block text-xs font-semibold uppercase tracking-wide text-slate-500">
+          <label className="block text-[11px] font-bold uppercase tracking-wider text-[#545f73]">
             X-Demo-Token (stored in sessionStorage)
           </label>
           <div className="relative mt-1 max-w-md">
-            <KeyRound className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
+            <KeyRound className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-[#6d7a72]" />
             <input
               type="password"
               value={demoToken}
               onChange={(e) => handleTokenChange(e.target.value)}
               placeholder="Paste DEMO_TOKEN (>= 16 chars)"
-              className="w-full rounded-xl border border-slate-300 py-2 pl-9 pr-3 text-sm focus:border-blue-500 focus:outline-none"
+              className="w-full rounded-xl border border-[#bccac0] py-2 pl-9 pr-3 text-sm focus:border-[#006948] focus:outline-none focus:ring-2 focus:ring-[#006948]/20"
             />
           </div>
         </div>
@@ -86,11 +88,11 @@ export function OfficerTriageView({ tickets, onUpdated }: OfficerTriageViewProps
           <div
             className={`mt-3 flex items-center gap-2 rounded-xl border px-3 py-2 text-xs font-semibold ${
               feedback.type === 'ok'
-                ? 'border-emerald-200 bg-emerald-50 text-emerald-800'
-                : 'border-red-200 bg-red-50 text-red-800'
+                ? 'border-[#68dba9] bg-[#85f8c4]/55 text-[#002114]'
+                : 'border-[#ba1a1a]/30 bg-[#ffdad6] text-[#93000a]'
             }`}
           >
-            {feedback.type === 'ok' && <CheckCircle2 className="h-4 w-4" />}
+            {feedback.type === 'ok' && <CheckCircle2 className="h-4 w-4 text-[#006948]" />}
             {feedback.msg}
           </div>
         )}
@@ -103,17 +105,18 @@ export function OfficerTriageView({ tickets, onUpdated }: OfficerTriageViewProps
           return (
             <div
               key={t.ticket_id}
-              className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs sm:flex-row sm:items-center"
+              className="flex flex-col justify-between gap-3 rounded-2xl border border-[#bccac0]/60 bg-white p-4 shadow-xs sm:flex-row sm:items-center"
             >
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-sm font-bold text-slate-900">{t.ticket_id}</span>
+                  <span className="font-mono text-sm font-bold text-[#0d1c2e]">{t.ticket_id}</span>
                   <SampleBadge isSample={t.is_sample} />
                   <SeverityBadge severity={t.severity} />
                   <StatusBadge status={t.status} />
                 </div>
-                <div className="text-xs text-slate-600">
-                  {CATEGORY_LABELS[t.category]} &bull; {t.readable_address} &bull; Ward: {t.ward}
+                <div className="text-xs text-[#545f73]">
+                  {CATEGORY_LABELS[t.category]} &bull; {t.readable_address} &bull; Ward:{' '}
+                  <strong className="text-[#0d1c2e]">{t.ward}</strong>
                 </div>
               </div>
 
@@ -126,7 +129,7 @@ export function OfficerTriageView({ tickets, onUpdated }: OfficerTriageViewProps
                       [t.ticket_id]: e.target.value as TicketStatus,
                     }))
                   }
-                  className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-semibold text-slate-800"
+                  className="rounded-xl border border-[#bccac0] bg-white px-3 py-1.5 text-xs font-semibold text-[#0d1c2e]"
                 >
                   <option value="SUBMITTED">SUBMITTED</option>
                   <option value="UNDER_REVIEW">UNDER_REVIEW</option>
@@ -136,7 +139,7 @@ export function OfficerTriageView({ tickets, onUpdated }: OfficerTriageViewProps
                   type="button"
                   onClick={() => handleUpdate(t)}
                   disabled={isSaving || selected === t.status}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-slate-800 disabled:cursor-not-allowed disabled:bg-slate-300"
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#006948] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#005137] disabled:cursor-not-allowed disabled:bg-[#d5e0f8] disabled:text-[#586377]"
                 >
                   {isSaving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                   Update
