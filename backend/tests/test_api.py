@@ -468,14 +468,25 @@ def test_analyze_multipart_audio_passthrough(client: TestClient) -> None:
     with patch("app.gemini_service._get_gemini_client", return_value=mock_client):
         resp = client.post(
             "/analyze",
+            data={"lat": "12.9716", "lng": "77.5946", "citizen_text": "Near bus stop"},
             files={
                 "photo": ("pothole.jpg", img_bytes, "image/jpeg"),
                 "audio": ("voice.webm", fake_audio, "audio/webm;codecs=opus"),
             },
         )
     assert resp.status_code == 200
-    data = resp.json()["analysis"]
+    body = resp.json()
+    data = body["analysis"]
     assert data["detected_language"] == "kn"
     assert data["voice_transcript"] == "There is a big pothole near the bus stop causing accidents."
     call_contents = mock_client.models.generate_content.call_args.kwargs["contents"]
     assert len(call_contents) == 3  # image Part + audio Part + untrusted text block
+
+    trace = body["pipeline_trace"]
+    assert trace["exif_stripped"] is True
+    assert trace["stage2_triage_model"] == "gemini-4-hydrogen"
+    assert trace["modalities_used"] == ["image", "audio", "text"]
+    assert trace["spatial_dedup_checked"] is True
+    assert isinstance(trace["total_latency_ms"], int)
+    assert isinstance(trace["stage1_latency_ms"], int)
+    assert isinstance(trace["stage2_latency_ms"], int)

@@ -29,6 +29,7 @@ from app.schemas import (
     DashboardMetrics,
     DashboardSummary,
     DuplicatePreview,
+    PipelineTrace,
     ReviewStatus,
     Ticket,
     TicketListResponse,
@@ -163,6 +164,7 @@ async def analyze_endpoint(
 ) -> AnalyzeResponse:
     client_ip = request.client.host if request.client else "unknown"
     rate_limiter.check_and_record(client_ip)
+    t_req_start = time.perf_counter()
 
     raw_bytes = await photo.read()
     raw_audio = await audio.read() if audio is not None else None
@@ -187,14 +189,44 @@ async def analyze_endpoint(
     )
 
     duplicates_preview: list[DuplicatePreview] = []
-    if lat is not None and lng is not None and analysis.can_submit:
+    spatial_checked = lat is not None and lng is not None and analysis.can_submit
+    if spatial_checked:
         dups = storage.find_duplicates(analysis.category.value, lat, lng)
         duplicates_preview = [DuplicatePreview(**d) for d in dups]
+
+    total_ms = int((time.perf_counter() - t_req_start) * 1000)
+    if analysis.pipeline_trace is not None:
+        trace = analysis.pipeline_trace.model_copy(
+            update={
+                "total_latency_ms": total_ms,
+                "spatial_dedup_checked": spatial_checked,
+                "nearby_duplicates_found": len(duplicates_preview),
+            }
+        )
+    else:
+        modalities = ["image"]
+        if raw_audio:
+            modalities.append("audio")
+        if citizen_text and citizen_text.strip():
+            modalities.append("text")
+        trace = PipelineTrace(
+            total_latency_ms=total_ms,
+            exif_stripped=True,
+            stage1_gate_model="gemini-decision-1" if analysis.decision_gated else "fallback",
+            stage1_verdict="CIVIC_PASS" if analysis.is_civic_issue else "NOT_CIVIC",
+            stage1_latency_ms=0,
+            stage2_triage_model=analysis.model_used or os.getenv("GEMINI_MODEL", "gemini-4-hydrogen"),
+            stage2_latency_ms=total_ms,
+            modalities_used=modalities,
+            spatial_dedup_checked=spatial_checked,
+            nearby_duplicates_found=len(duplicates_preview),
+        )
 
     return AnalyzeResponse(
         session_id=session_id,
         analysis=analysis,
         duplicates_preview=duplicates_preview,
+        pipeline_trace=trace,
     )
 
 

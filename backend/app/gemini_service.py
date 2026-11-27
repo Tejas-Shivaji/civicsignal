@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import logging
 import os
+import time
 from io import BytesIO
 from typing import Any, Optional
 
@@ -14,6 +15,7 @@ from app.schemas import (
     Category,
     CivicAnalysis,
     GeminiOutput,
+    PipelineTrace,
     ResolutionVerificationOutput,
     ReviewStatus,
     Severity,
@@ -376,13 +378,19 @@ def analyze_civic_issue(
     audio_content_type: Optional[str] = None,
 ) -> tuple[CivicAnalysis, bytes, str, str]:
     """Validate/strip image, validate optional audio, run Decisions API gate + Gemini analysis, and apply guards."""
+    t_start = time.perf_counter()
     clean_bytes, mime_type, ext = validate_and_strip_image(image_bytes)
     clean_audio_bytes: Optional[bytes] = None
     clean_audio_mime: Optional[str] = None
     if audio_bytes is not None:
         clean_audio_bytes, clean_audio_mime = validate_audio(audio_bytes, audio_content_type)
     gemini_client = client or _get_gemini_client()
+
+    t1_start = time.perf_counter()
     decision = run_decision_gate(gemini_client, clean_bytes, mime_type, citizen_text, category_hint)
+    stage1_latency_ms = int((time.perf_counter() - t1_start) * 1000)
+
+    t2_start = time.perf_counter()
     output, model_used = run_gemini_analysis(
         gemini_client,
         clean_bytes,
@@ -392,7 +400,37 @@ def analyze_civic_issue(
         audio_bytes=clean_audio_bytes,
         audio_mime=clean_audio_mime,
     )
+    stage2_latency_ms = int((time.perf_counter() - t2_start) * 1000)
+
     analysis = apply_guards(output, decision=decision, model_used=model_used)
+
+    modalities = ["image"]
+    if clean_audio_bytes:
+        modalities.append("audio")
+    if citizen_text and citizen_text.strip():
+        modalities.append("text")
+
+    if decision is None:
+        stage1_verdict = "FALLBACK_PASS"
+    elif decision.get("is_civic_issue") is False:
+        stage1_verdict = "NOT_CIVIC"
+    else:
+        stage1_verdict = "CIVIC_PASS"
+
+    analysis.pipeline_trace = PipelineTrace(
+        total_latency_ms=int((time.perf_counter() - t_start) * 1000),
+        exif_stripped=True,
+        stage1_gate_model=os.getenv("GEMINI_DECISION_MODEL", "gemini-decision-1").strip()
+        if decision is not None
+        else "fallback",
+        stage1_verdict=stage1_verdict,
+        stage1_latency_ms=stage1_latency_ms,
+        stage2_triage_model=model_used or os.getenv("GEMINI_MODEL", "gemini-4-hydrogen"),
+        stage2_latency_ms=stage2_latency_ms,
+        modalities_used=modalities,
+        spatial_dedup_checked=False,
+        nearby_duplicates_found=0,
+    )
     return analysis, clean_bytes, mime_type, ext
 
 

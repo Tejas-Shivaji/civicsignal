@@ -48,10 +48,24 @@ export interface DuplicatePreview {
   created_at: string;
 }
 
+export interface PipelineTrace {
+  total_latency_ms: number;
+  exif_stripped: boolean;
+  stage1_gate_model: string;
+  stage1_verdict: string;
+  stage1_latency_ms: number;
+  stage2_triage_model: string;
+  stage2_latency_ms: number;
+  modalities_used: string[];
+  spatial_dedup_checked: boolean;
+  nearby_duplicates_found: number;
+}
+
 export interface AnalyzeResponse {
   session_id: string;
   analysis: CivicAnalysis;
   duplicates_preview: DuplicatePreview[];
+  pipeline_trace?: PipelineTrace | null;
 }
 
 export interface CreateComplaintPayload {

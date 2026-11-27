@@ -68,6 +68,19 @@ class GeminiOutput(BaseModel):
     retake_reason: Optional[str] = None
 
 
+class PipelineTrace(BaseModel):
+    total_latency_ms: int
+    exif_stripped: bool = True
+    stage1_gate_model: str
+    stage1_verdict: str
+    stage1_latency_ms: int
+    stage2_triage_model: str
+    stage2_latency_ms: int
+    modalities_used: list[str] = Field(default_factory=list)
+    spatial_dedup_checked: bool = True
+    nearby_duplicates_found: int = 0
+
+
 class CivicAnalysis(BaseModel):
     is_civic_issue: bool
     category: Category
@@ -83,6 +96,7 @@ class CivicAnalysis(BaseModel):
     retake_reason: Optional[str] = None
     decision_gated: bool = False
     model_used: str = ""
+    pipeline_trace: Optional[PipelineTrace] = Field(default=None, exclude=True)
 
 
 class DuplicatePreview(BaseModel):
@@ -98,6 +112,7 @@ class AnalyzeResponse(BaseModel):
     session_id: str
     analysis: CivicAnalysis
     duplicates_preview: list[DuplicatePreview] = Field(default_factory=list)
+    pipeline_trace: Optional[PipelineTrace] = None
 
 
 class CreateComplaintRequest(BaseModel):

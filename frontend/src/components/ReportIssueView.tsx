@@ -4,6 +4,8 @@ import {
   Camera,
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Copy,
   Cpu,
   Crosshair,
@@ -17,6 +19,7 @@ import {
   Square,
   Trash2,
   Upload,
+  Zap,
 } from 'lucide-react';
 import { analyzeEvidence, createComplaint } from '../api';
 import {
@@ -76,6 +79,7 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
   const [confirmed, setConfirmed] = useState(false);
   const [receipt, setReceipt] = useState<Ticket | null>(null);
   const [copied, setCopied] = useState(false);
+  const [traceOpen, setTraceOpen] = useState(false);
 
   const [isRecording, setIsRecording] = useState(false);
   const [recordingSeconds, setRecordingSeconds] = useState(0);
@@ -830,6 +834,65 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
                         </>
                       )}
                     </button>
+                  </div>
+                )}
+
+                {analysisResult.pipeline_trace && (
+                  <div className="rounded-xl border border-[#bccac0]/70 bg-[#f8f9ff] text-xs">
+                    <button
+                      type="button"
+                      onClick={() => setTraceOpen((prev) => !prev)}
+                      className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-left font-medium text-[#0d1c2e] hover:bg-[#eff4ff]/70 rounded-xl"
+                    >
+                      <span className="inline-flex items-center gap-1.5 font-mono text-[11px] truncate">
+                        <Zap className="h-3.5 w-3.5 shrink-0 text-[#006948]" />
+                        <span>
+                          {analysisResult.pipeline_trace.total_latency_ms.toLocaleString()}ms &middot;{' '}
+                          {analysisResult.pipeline_trace.stage1_gate_model} &rarr;{' '}
+                          {analysisResult.pipeline_trace.stage2_triage_model} &middot; EXIF Stripped{' '}
+                          {analysisResult.pipeline_trace.exif_stripped ? '✓' : '✗'}
+                        </span>
+                      </span>
+                      {traceOpen ? (
+                        <ChevronUp className="h-3.5 w-3.5 shrink-0 text-[#545f73]" />
+                      ) : (
+                        <ChevronDown className="h-3.5 w-3.5 shrink-0 text-[#545f73]" />
+                      )}
+                    </button>
+                    {traceOpen && (
+                      <div className="border-t border-[#d5e3fc] bg-[#0f172a] px-3.5 py-3 font-mono text-[11px] leading-relaxed text-[#e2e8f0] rounded-b-xl space-y-1">
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-[#68dba9] mb-1">
+                          Under the Hood: Gemini 4 Pipeline Trace
+                        </div>
+                        <div>
+                          <span className="text-[#94a3b8]">Privacy:</span> EXIF GPS Metadata Stripped{' '}
+                          {analysisResult.pipeline_trace.exif_stripped ? '✓' : '✗'}
+                        </div>
+                        <div>
+                          <span className="text-[#94a3b8]">Stage 1 Gate:</span>{' '}
+                          {analysisResult.pipeline_trace.stage1_gate_model} &rarr;{' '}
+                          {analysisResult.pipeline_trace.stage1_verdict} (
+                          {analysisResult.pipeline_trace.stage1_latency_ms} ms)
+                        </div>
+                        <div>
+                          <span className="text-[#94a3b8]">Stage 2 Multimodal:</span>{' '}
+                          {analysisResult.pipeline_trace.stage2_triage_model} [
+                          {analysisResult.pipeline_trace.modalities_used
+                            .map((m) => m.charAt(0).toUpperCase() + m.slice(1))
+                            .join(' + ')}
+                          ] ({analysisResult.pipeline_trace.stage2_latency_ms} ms)
+                        </div>
+                        <div>
+                          <span className="text-[#94a3b8]">Spatial Engine:</span>{' '}
+                          {analysisResult.pipeline_trace.spatial_dedup_checked
+                            ? `100m / 7-day radius checked → ${analysisResult.pipeline_trace.nearby_duplicates_found} nearby matches`
+                            : 'Skipped (unsubmittable or no coordinates)'}
+                        </div>
+                        <div className="pt-1 border-t border-white/10 text-[#68dba9]">
+                          Total Pipeline Latency: {analysisResult.pipeline_trace.total_latency_ms} ms
+                        </div>
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
