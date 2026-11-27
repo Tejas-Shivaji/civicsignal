@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
 import { BarChart3, FilePlus2, Globe2, Info, Moon, Shield, ShieldCheck, Sun } from 'lucide-react';
-import { getDashboardSummary, listComplaints } from './api';
+import { getDashboardSummary, getHealth, listComplaints } from './api';
 import { ArchitectureModal } from './components/ArchitectureModal';
 import { DashboardView } from './components/DashboardView';
 import { OfficerTriageView } from './components/OfficerTriageView';
 import { PublicFeedView } from './components/PublicFeedView';
 import { ReportIssueView } from './components/ReportIssueView';
-import type { DashboardSummary, Ticket } from './types';
+import type { DashboardSummary, HealthInfo, Ticket } from './types';
 
 type Tab = 'report' | 'feed' | 'dashboard' | 'triage';
 type Theme = 'light' | 'dark';
@@ -19,6 +19,7 @@ export function App() {
   const [activeTab, setActiveTab] = useState<Tab>('report');
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
+  const [health, setHealth] = useState<HealthInfo | null>(null);
   const [loadingData, setLoadingData] = useState(false);
   const [showArchitecture, setShowArchitecture] = useState(false);
   const [theme, setTheme] = useState<Theme>(() => {
@@ -34,12 +35,14 @@ export function App() {
   const loadAll = useCallback(async () => {
     setLoadingData(true);
     try {
-      const [listRes, summaryRes] = await Promise.all([
+      const [listRes, summaryRes, healthRes] = await Promise.all([
         listComplaints({ limit: 100 }),
         getDashboardSummary(),
+        getHealth().catch(() => null),
       ]);
       setTickets(listRes.items);
       setSummary(summaryRes);
+      if (healthRes) setHealth(healthRes);
     } catch {
       // Errors handled in individual views if needed
     } finally {
@@ -168,7 +171,11 @@ export function App() {
         {TRUST_BANNER}
       </footer>
 
-      <ArchitectureModal open={showArchitecture} onClose={() => setShowArchitecture(false)} />
+      <ArchitectureModal
+        open={showArchitecture}
+        onClose={() => setShowArchitecture(false)}
+        health={health}
+      />
     </div>
   );
 }

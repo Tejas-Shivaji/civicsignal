@@ -209,12 +209,12 @@ export function DashboardView({ summary, tickets, loading }: DashboardViewProps)
   return (
     <div className="space-y-6">
       <MetricsSection
-        title="Live Citizen Submissions"
-        subtitle="Verified real-time reports submitted via CivicSignal (strictly separated from sample data)"
+        title="Citizen Submissions"
+        subtitle="Reports submitted via CivicSignal (strictly separated from sample data)"
         badge={
           <span className="inline-flex items-center gap-1.5 rounded-full border border-[#68dba9]/60 bg-[#85f8c4]/70 px-3 py-1 text-xs font-bold text-[#002114]">
             <ShieldCheck className="h-3.5 w-3.5 text-[#005137]" />
-            Verified Live Submission
+            Citizen Submission
           </span>
         }
         metrics={summary.real}

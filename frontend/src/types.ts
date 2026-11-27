@@ -52,13 +52,24 @@ export interface PipelineTrace {
   total_latency_ms: number;
   exif_stripped: boolean;
   stage1_gate_model: string;
+  stage1_status?: string;
   stage1_verdict: string;
   stage1_latency_ms: number;
   stage2_triage_model: string;
   stage2_latency_ms: number;
   modalities_used: string[];
+  department_routing_mode?: string;
   spatial_dedup_checked: boolean;
   nearby_duplicates_found: number;
+}
+
+export interface HealthInfo {
+  status: string;
+  storage_backend: string;
+  gemini_model: string;
+  gemini_fallback_models: string[];
+  stage1_gate_enabled: boolean;
+  stage1_gate_model: string | null;
 }
 
 export interface AnalyzeResponse {
@@ -73,7 +84,7 @@ export interface CreateComplaintPayload {
   confirmed: boolean;
   lat: number;
   lng: number;
-  location_source: 'GPS' | 'MANUAL';
+  location_source: 'GPS' | 'MAP_PIN' | 'SAMPLE_PRESET' | 'MANUAL';
   readable_address: string;
 }
 

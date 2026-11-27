@@ -1,47 +1,14 @@
 import { useEffect } from 'react';
 import { CheckCircle2, Cpu, Lock, ShieldCheck, Sparkles, X } from 'lucide-react';
+import type { HealthInfo } from '../types';
 
 interface ArchitectureModalProps {
   open: boolean;
   onClose: () => void;
+  health: HealthInfo | null;
 }
 
-const PIPELINE_STAGES = [
-  {
-    step: '01',
-    title: 'Privacy & Spatial Guard',
-    badge: 'Pillow + Haversine',
-    description:
-      'Auto-strips EXIF GPS metadata from every upload and checks a 100m / 7-day duplicate radius.',
-    icon: Lock,
-  },
-  {
-    step: '02',
-    title: 'Stage 1 Gate (gemini-decision-1)',
-    badge: 'v1beta Decisions API',
-    description:
-      'Blocks selfies, indoor photos, and non-civic spam before full multimodal inference.',
-    icon: ShieldCheck,
-  },
-  {
-    step: '03',
-    title: 'Stage 2 Multimodal (gemini-4-hydrogen)',
-    badge: 'Structured JSON',
-    description:
-      'Fuses street photo + Kannada/Hindi/Tamil/English voice/text into category, severity, and department.',
-    icon: Cpu,
-  },
-  {
-    step: '04',
-    title: 'Closed-Loop Resolution Audit',
-    badge: 'VERIFIED_FIXED',
-    description:
-      'Compares Before vs. After photos with Gemini 4 to verify real repairs before resolving.',
-    icon: CheckCircle2,
-  },
-];
-
-export function ArchitectureModal({ open, onClose }: ArchitectureModalProps) {
+export function ArchitectureModal({ open, onClose, health }: ArchitectureModalProps) {
   useEffect(() => {
     if (!open) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -52,6 +19,49 @@ export function ArchitectureModal({ open, onClose }: ArchitectureModalProps) {
   }, [open, onClose]);
 
   if (!open) return null;
+
+  const primaryModel = health?.gemini_model || 'Configured via GEMINI_MODEL';
+  const fallbackList =
+    health?.gemini_fallback_models && health.gemini_fallback_models.length > 0
+      ? health.gemini_fallback_models.join(', ')
+      : 'None configured';
+  const stage1Badge = health?.stage1_gate_enabled
+    ? health.stage1_gate_model || 'Enabled'
+    : 'Disabled / Fallback';
+
+  const stages = [
+    {
+      step: '01',
+      title: 'Privacy & Spatial Guard',
+      badge: 'Pillow + Haversine',
+      description:
+        'Strips EXIF GPS metadata from uploads, resizes >2048px images, and checks a 100m / 7-day duplicate radius.',
+      icon: Lock,
+    },
+    {
+      step: '02',
+      title: 'Stage 1 Civic Gate',
+      badge: stage1Badge,
+      description:
+        'Optional calibrated civic-issue pre-gate when enabled; falls back cleanly to Stage 2 if unavailable.',
+      icon: ShieldCheck,
+    },
+    {
+      step: '03',
+      title: 'Gemini Multimodal Triage & Python Routing',
+      badge: primaryModel,
+      description: `Fuses photo + voice/text into structured JSON (fallbacks: ${fallbackList}). Department assignment uses deterministic Python mapping, not a government routing API.`,
+      icon: Cpu,
+    },
+    {
+      step: '04',
+      title: 'Closed-Loop Resolution Audit',
+      badge: 'Gemini-Assisted Diff',
+      description:
+        'Compares Before vs. After photos with Gemini + pixel-equality guard in the prototype officer simulation.',
+      icon: CheckCircle2,
+    },
+  ];
 
   return (
     <div
@@ -89,7 +99,7 @@ export function ArchitectureModal({ open, onClose }: ArchitectureModalProps) {
         </div>
 
         <div className="mt-5 grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {PIPELINE_STAGES.map((stage) => {
+          {stages.map((stage) => {
             const Icon = stage.icon;
             return (
               <div
@@ -103,7 +113,7 @@ export function ArchitectureModal({ open, onClose }: ArchitectureModalProps) {
                     </span>
                     <Icon className="h-3.5 w-3.5 text-[#006948] dark:text-emerald-400" />
                   </span>
-                  <span className="rounded-full bg-[#eff4ff] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#3c475a] dark:bg-slate-800 dark:text-cyan-300">
+                  <span className="max-w-[160px] truncate rounded-full bg-[#eff4ff] px-2 py-0.5 font-mono text-[10px] font-semibold text-[#3c475a] dark:bg-slate-800 dark:text-cyan-300">
                     {stage.badge}
                   </span>
                 </div>
@@ -119,12 +129,9 @@ export function ArchitectureModal({ open, onClose }: ArchitectureModalProps) {
         </div>
 
         <div className="mt-5 rounded-xl border border-[#68dba9]/70 bg-[#85f8c4]/30 p-3.5 text-xs text-[#002114] dark:border-emerald-800/60 dark:bg-emerald-950/40 dark:text-emerald-200">
-          <strong className="font-bold">Field Verification Sandbox:</strong> Use the built-in{' '}
-          <span className="font-semibold">Sample Field Cases</span> in{' '}
-          <span className="font-semibold">Report Issue</span> (Road Pothole, Waste Overflow,
-          Non-Civic Filter) and <span className="font-semibold">Load Field Verification Photo</span>{' '}
-          in <span className="font-semibold">Officer Triage</span> to test every pipeline stage end
-          to end.
+          <strong className="font-bold">Independent Prototype Notice:</strong> CivicSignal is not
+          affiliated with BBMP/GBA and does not transmit reports to government portals. Department
+          suggestions are deterministic Python mappings.
         </div>
       </div>
     </div>

@@ -62,7 +62,7 @@ export function OfficerTriageView({ tickets, onUpdated }: OfficerTriageViewProps
       onUpdated(updated);
       setFeedback({
         type: 'ok',
-        msg: `${updated.ticket_id} verified by Gemini 4: ${updated.verification_verdict?.replace('_', ' ')}.`,
+        msg: `${updated.ticket_id} Gemini-assisted verification: ${updated.verification_verdict?.replace('_', ' ')}.`,
       });
     } catch (err) {
       setFeedback({
@@ -108,7 +108,7 @@ export function OfficerTriageView({ tickets, onUpdated }: OfficerTriageViewProps
             </div>
             <div>
               <h2 className="font-display text-base font-bold text-[#0d1c2e] dark:text-white">
-                Officer Triage (Demo Mode)
+                Officer Triage (Prototype Officer Simulation)
               </h2>
               <p className="text-xs text-[#545f73] dark:text-slate-400">
                 Updates reflect immediately in Public Feed and Accountability Dashboard.
@@ -291,7 +291,9 @@ export function OfficerTriageView({ tickets, onUpdated }: OfficerTriageViewProps
                   </div>
                   {t.verification_summary && (
                     <p className="mt-2.5 text-xs leading-relaxed text-[#3d4a42] dark:text-slate-300">
-                      <strong className="text-[#0d1c2e] dark:text-white">Gemini 4 Visual Diff:</strong>{' '}
+                      <strong className="text-[#0d1c2e] dark:text-white">
+                        Gemini-Assisted Visual Diff:
+                      </strong>{' '}
                       {t.verification_summary}
                     </p>
                   )}

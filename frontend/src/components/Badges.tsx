@@ -22,7 +22,7 @@ export function SampleBadge({ isSample }: { isSample: boolean }) {
     <span className="inline-flex items-center gap-1.5 rounded-full border border-[#68dba9]/60 bg-[#85f8c4]/70 px-2.5 py-0.5 text-[11px] font-bold tracking-wide text-[#002114] dark:border-emerald-700/60 dark:bg-emerald-950/70 dark:text-emerald-300">
       <span className="h-1.5 w-1.5 rounded-full bg-[#006948] animate-pulse dark:bg-emerald-400" />
       <ShieldCheck className="h-3 w-3 text-[#005137] dark:text-emerald-400" />
-      Verified Live Submission
+      Citizen Submission
     </span>
   );
 }

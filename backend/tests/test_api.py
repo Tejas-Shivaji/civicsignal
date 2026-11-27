@@ -607,7 +607,67 @@ def test_cold_start_idempotent_seeding_and_health(tmp_path: Path, client: TestCl
 
     health = client.get("/health")
     assert health.status_code == 200
-    assert health.json()["status"] == "ok"
+    h_data = health.json()
+    assert h_data["status"] == "ok"
+    assert "gemini_model" in h_data
+    assert isinstance(h_data["gemini_fallback_models"], list)
+    assert isinstance(h_data["stage1_gate_enabled"], bool)
+
+
+def test_pipeline_trace_stage1_status_accuracy(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    img_bytes = _make_jpeg_with_exif()
+    mocked_output = _make_analysis_output()
+    mock_client = MagicMock()
+    mock_client.models.generate_content.return_value = SimpleNamespace(parsed=mocked_output)
+
+    # 1. Stage 1 unavailable -> stage1_status == UNAVAILABLE, stage1_verdict == FALLBACK_USED
+    mock_client.decisions.create.side_effect = RuntimeError("Decisions API unavailable")
+    with patch("app.gemini_service._get_gemini_client", return_value=mock_client):
+        r_unavail = client.post(
+            "/analyze",
+            data={"lat": "12.9716", "lng": "77.5946"},
+            files={"photo": ("p.jpg", img_bytes, "image/jpeg")},
+        )
+    assert r_unavail.status_code == 200
+    t_unavail = r_unavail.json()["pipeline_trace"]
+    assert t_unavail["stage1_status"] == "UNAVAILABLE"
+    assert t_unavail["stage1_verdict"] == "FALLBACK_USED"
+    assert t_unavail["department_routing_mode"] == "deterministic_python_mapping"
+
+    # 2. Stage 1 skipped via empty GEMINI_DECISION_MODEL -> stage1_status == SKIPPED
+    monkeypatch.setenv("GEMINI_DECISION_MODEL", "")
+    with patch("app.gemini_service._get_gemini_client", return_value=mock_client):
+        r_skip = client.post(
+            "/analyze",
+            data={"lat": "12.9716", "lng": "77.5946"},
+            files={"photo": ("p.jpg", img_bytes, "image/jpeg")},
+        )
+    assert r_skip.status_code == 200
+    t_skip = r_skip.json()["pipeline_trace"]
+    assert t_skip["stage1_status"] == "SKIPPED"
+    assert t_skip["stage1_verdict"] == "SKIPPED"
+    assert t_skip["stage1_gate_model"] == "none"
+
+    # 3. Stage 1 executed -> stage1_status == EXECUTED, stage1_verdict == CIVIC_PASS
+    monkeypatch.setenv("GEMINI_DECISION_MODEL", "gemini-decision-1")
+    mock_client.decisions.create.side_effect = None
+    mock_client.decisions.create.return_value = SimpleNamespace(
+        answers={
+            "is_civic_issue": SimpleNamespace(choice="yes", confidence=0.95),
+            "category": SimpleNamespace(choice="POTHOLE", confidence=0.92),
+            "severity": SimpleNamespace(choice="HIGH", confidence=0.90),
+        }
+    )
+    with patch("app.gemini_service._get_gemini_client", return_value=mock_client):
+        r_exec = client.post(
+            "/analyze",
+            data={"lat": "12.9716", "lng": "77.5946"},
+            files={"photo": ("p.jpg", img_bytes, "image/jpeg")},
+        )
+    assert r_exec.status_code == 200
+    t_exec = r_exec.json()["pipeline_trace"]
+    assert t_exec["stage1_status"] == "EXECUTED"
+    assert t_exec["stage1_verdict"] == "CIVIC_PASS"
 
 
 def test_coordinate_bounds_whitespace_and_identical_after_photo(client: TestClient) -> None:

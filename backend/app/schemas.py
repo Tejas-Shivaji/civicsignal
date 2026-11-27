@@ -72,11 +72,13 @@ class PipelineTrace(BaseModel):
     total_latency_ms: int
     exif_stripped: bool = True
     stage1_gate_model: str
+    stage1_status: str = "UNAVAILABLE"
     stage1_verdict: str
     stage1_latency_ms: int
     stage2_triage_model: str
     stage2_latency_ms: int
     modalities_used: list[str] = Field(default_factory=list)
+    department_routing_mode: str = "deterministic_python_mapping"
     spatial_dedup_checked: bool = True
     nearby_duplicates_found: int = 0
 

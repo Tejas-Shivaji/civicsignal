@@ -3,6 +3,7 @@ import type {
   Category,
   CreateComplaintPayload,
   DashboardSummary,
+  HealthInfo,
   Ticket,
   TicketListResponse,
   TicketStatus,
@@ -86,6 +87,14 @@ export async function getDashboardSummary(): Promise<DashboardSummary> {
     throw new Error(await parseError(res));
   }
   return (await res.json()) as DashboardSummary;
+}
+
+export async function getHealth(): Promise<HealthInfo> {
+  const res = await fetch(`${API_BASE_URL}/health`);
+  if (!res.ok) {
+    throw new Error(await parseError(res));
+  }
+  return (await res.json()) as HealthInfo;
 }
 
 export async function updateComplaintStatus(

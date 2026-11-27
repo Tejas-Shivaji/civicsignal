@@ -79,10 +79,13 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [citizenText, setCitizenText] = useState('');
   const [categoryHint, setCategoryHint] = useState<string>('');
-  const [lat, setLat] = useState(12.9716);
-  const [lng, setLng] = useState(77.5946);
-  const [locationSource, setLocationSource] = useState<'GPS' | 'MANUAL'>('MANUAL');
-  const [readableAddress, setReadableAddress] = useState('MG Road Junction, Bengaluru');
+  const [lat, setLat] = useState<number | null>(null);
+  const [lng, setLng] = useState<number | null>(null);
+  const [locationSource, setLocationSource] = useState<'GPS' | 'MAP_PIN' | 'SAMPLE_PRESET' | null>(
+    null,
+  );
+  const [readableAddress, setReadableAddress] = useState('');
+  const [sampleLocationLabel, setSampleLocationLabel] = useState<string | null>(null);
   const [gpsStatus, setGpsStatus] = useState<string | null>(null);
 
   const [analyzing, setAnalyzing] = useState(false);
@@ -210,6 +213,7 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
     lat?: number;
     lng?: number;
     address?: string;
+    sampleLabel?: string;
   }) => {
     setError(null);
     setAnalysisResult(null);
@@ -226,7 +230,8 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
       if (sample.lat !== undefined && sample.lng !== undefined) {
         setLat(sample.lat);
         setLng(sample.lng);
-        setLocationSource('MANUAL');
+        setLocationSource('SAMPLE_PRESET');
+        setSampleLocationLabel(sample.sampleLabel || null);
         setGpsStatus(null);
       }
       if (sample.address) setReadableAddress(sample.address);
@@ -246,10 +251,13 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
         setLat(Number(pos.coords.latitude.toFixed(6)));
         setLng(Number(pos.coords.longitude.toFixed(6)));
         setLocationSource('GPS');
-        setGpsStatus(`GPS locked (${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)})`);
+        setSampleLocationLabel(null);
+        setGpsStatus(
+          `GPS locked (${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)})`,
+        );
       },
       (err) => {
-        setGpsStatus(`GPS error: ${err.message}. Click map to drop pin instead.`);
+        setGpsStatus(`GPS error: ${err.message}. Click the map to drop a pin instead.`);
       },
       { enableHighAccuracy: true, timeout: 10000 },
     );
@@ -258,13 +266,18 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
   const handleMapPick = (pickedLat: number, pickedLng: number) => {
     setLat(pickedLat);
     setLng(pickedLng);
-    setLocationSource('MANUAL');
+    setLocationSource('MAP_PIN');
+    setSampleLocationLabel(null);
     setGpsStatus(null);
   };
 
   const handleAnalyze = async () => {
     if (!photoFile) {
       setError('Please upload or capture a photo first.');
+      return;
+    }
+    if (lat === null || lng === null || !locationSource) {
+      setError('Please acquire GPS or click on the map to pin the issue location.');
       return;
     }
     setError(null);
@@ -300,6 +313,10 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
 
   const handleSubmit = async () => {
     if (!analysisResult || !confirmed) return;
+    if (lat === null || lng === null || !locationSource) {
+      setError('Please select a location via GPS or map pin before submitting.');
+      return;
+    }
     if (!readableAddress.trim()) {
       setError('Please provide a human-readable landmark or street address.');
       return;
@@ -343,7 +360,7 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
                 Report Recorded
               </h2>
               <p className="text-sm text-[#545f73] dark:text-slate-400">
-                Immutable public record created.
+                Submission recorded in CivicSignal.
               </p>
             </div>
           </div>
@@ -442,8 +459,13 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
     analysis.can_submit &&
     (analysis.review_status === 'OK' || analysis.review_status === 'CONFIRM');
 
+  const hasSelectedLocation = lat !== null && lng !== null && locationSource !== null;
+  const outsideBengaluruBounds =
+    lat !== null &&
+    lng !== null &&
+    (lat < 12.75 || lat > 13.2 || lng < 77.35 || lng > 77.85);
   const step1Ready = Boolean(photoFile);
-  const step2Ready = Boolean(photoFile && readableAddress.trim());
+  const step2Ready = Boolean(hasSelectedLocation && readableAddress.trim());
   const step3Ready = Boolean(analysis);
 
   return (
@@ -578,6 +600,7 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
                       lat: 12.9784,
                       lng: 77.6408,
                       address: '100 Feet Road, Indiranagar, Bengaluru',
+                      sampleLabel: 'Sample preset location — Indiranagar, Bengaluru',
                     })
                   }
                   className="rounded-full border border-[#bccac0] bg-white px-2.5 py-1 text-xs font-semibold text-[#0d1c2e] transition hover:border-[#006948] hover:bg-[#85f8c4]/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-emerald-500/60"
@@ -594,6 +617,7 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
                       lat: 12.925,
                       lng: 77.5938,
                       address: '11th Main, Jayanagar 4th Block, Bengaluru',
+                      sampleLabel: 'Sample preset location — Jayanagar, Bengaluru',
                     })
                   }
                   className="rounded-full border border-[#bccac0] bg-white px-2.5 py-1 text-xs font-semibold text-[#0d1c2e] transition hover:border-[#006948] hover:bg-[#85f8c4]/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-emerald-500/60"
@@ -606,7 +630,11 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
                     void loadSampleFieldCase({
                       url: '/samples/non-civic-desk.jpg',
                       filename: 'non-civic-desk.jpg',
-                      note: 'Testing Stage 1 non-civic spam gate',
+                      note: 'Testing Stage 1 non-civic filter',
+                      lat: 12.9716,
+                      lng: 77.5946,
+                      address: 'Sample Indoor Test Location, Bengaluru',
+                      sampleLabel: 'Sample preset location — Bengaluru Test',
                     })
                   }
                   className="rounded-full border border-[#ba1a1a]/30 bg-white px-2.5 py-1 text-xs font-semibold text-[#93000a] transition hover:bg-[#ffdad6]/60 dark:border-red-800/60 dark:bg-slate-900 dark:text-red-300 dark:hover:bg-red-950/60"
@@ -627,10 +655,12 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
                     className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
                       locationSource === 'GPS'
                         ? 'bg-[#85f8c4] text-[#002114] dark:bg-emerald-950 dark:text-emerald-300'
-                        : 'bg-[#eff4ff] text-[#3c475a] dark:bg-slate-800 dark:text-slate-300'
+                        : locationSource
+                          ? 'bg-[#eff4ff] text-[#3c475a] dark:bg-slate-800 dark:text-slate-300'
+                          : 'bg-[#ffdcc3]/70 text-[#6e3900] dark:bg-amber-950/60 dark:text-amber-300'
                     }`}
                   >
-                    Source: {locationSource}
+                    {locationSource ? `Source: ${locationSource}` : 'Location Unselected'}
                   </span>
                   <button
                     type="button"
@@ -644,8 +674,21 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
               </div>
 
               <p className="mt-1 text-xs text-[#545f73] dark:text-slate-400">
-                Click the Bengaluru map to drop a pin ({lat.toFixed(5)}, {lng.toFixed(5)}).
+                {hasSelectedLocation
+                  ? `Selected pin (${locationSource}): ${lat!.toFixed(5)}, ${lng!.toFixed(5)}`
+                  : 'No pin selected yet. Acquire GPS or click anywhere on the Bengaluru map to set the exact issue location.'}
               </p>
+              {sampleLocationLabel && (
+                <p className="mt-1 text-xs font-semibold text-[#8d4b00] dark:text-amber-300">
+                  {sampleLocationLabel}
+                </p>
+              )}
+              {outsideBengaluruBounds && (
+                <p className="mt-1.5 rounded-lg border border-[#ffb77d] bg-[#ffdcc3]/60 px-2.5 py-1.5 text-xs font-medium text-[#6e3900] dark:border-amber-800/60 dark:bg-amber-950/50 dark:text-amber-300">
+                  Coordinates are outside Bengaluru city bounds. You may still submit if this is a
+                  valid nearby civic report.
+                </p>
+              )}
               {gpsStatus && (
                 <p className="mt-1 text-xs font-semibold text-[#006948] dark:text-emerald-400">
                   {gpsStatus}
@@ -773,20 +816,20 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
                 <button
                   type="button"
                   onClick={handleAnalyze}
-                  disabled={analyzing || !photoFile}
+                  disabled={analyzing || !photoFile || !hasSelectedLocation}
                   className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#006948] px-5 py-2.5 text-sm font-bold text-white shadow-sm transition hover:bg-[#005137] disabled:cursor-not-allowed disabled:bg-[#d5e0f8] disabled:text-[#586377] dark:bg-emerald-600 dark:hover:bg-emerald-500 dark:disabled:bg-slate-800 dark:disabled:text-slate-500"
                 >
                   {analyzing ? (
                     <>
                       <Loader2 className="h-4 w-4 animate-spin" />
                       {audioBlob
-                        ? 'Analyzing photo & voice with Gemini 4...'
-                        : 'Analyzing photo with Gemini 4...'}
+                        ? 'Analyzing photo & voice with Gemini...'
+                        : 'Analyzing photo with Gemini...'}
                     </>
                   ) : (
                     <>
                       <Sparkles className="h-4 w-4 text-[#85f8c4]" />
-                      Run Gemini 4 Triage
+                      Run Gemini Triage
                     </>
                   )}
                 </button>
@@ -858,8 +901,8 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
                   </ul>
                 </div>
                 <p className="text-center text-xs text-[#545f73] dark:text-slate-500">
-                  Click <strong>Run Gemini 4 Triage</strong> to inspect the structured proposal and
-                  pipeline trace.
+                  Attach a photo, pin a location, and click <strong>Run Gemini Triage</strong> to
+                  inspect the structured proposal and pipeline trace.
                 </p>
               </div>
             ) : (
@@ -1053,7 +1096,7 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
                     {traceOpen && (
                       <div className="border-t border-[#d5e3fc] bg-[#0f172a] px-3.5 py-3 font-mono text-[11px] leading-relaxed text-[#e2e8f0] rounded-b-xl space-y-1">
                         <div className="text-[10px] font-bold uppercase tracking-wider text-[#68dba9] mb-1">
-                          Under the Hood: Gemini 4 Pipeline Trace
+                          Under the Hood: Gemini Pipeline Trace
                         </div>
                         <div>
                           <span className="text-[#94a3b8]">Privacy:</span> EXIF GPS Metadata Stripped{' '}
@@ -1061,7 +1104,8 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
                         </div>
                         <div>
                           <span className="text-[#94a3b8]">Stage 1 Gate:</span>{' '}
-                          {analysisResult.pipeline_trace.stage1_gate_model} &rarr;{' '}
+                          {analysisResult.pipeline_trace.stage1_gate_model} [
+                          {analysisResult.pipeline_trace.stage1_status || 'UNAVAILABLE'}] &rarr;{' '}
                           {analysisResult.pipeline_trace.stage1_verdict} (
                           {analysisResult.pipeline_trace.stage1_latency_ms} ms)
                         </div>
@@ -1072,6 +1116,10 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
                             .map((m) => m.charAt(0).toUpperCase() + m.slice(1))
                             .join(' + ')}
                           ] ({analysisResult.pipeline_trace.stage2_latency_ms} ms)
+                        </div>
+                        <div>
+                          <span className="text-[#94a3b8]">Department Routing:</span>{' '}
+                          Deterministic Python mapping
                         </div>
                         <div>
                           <span className="text-[#94a3b8]">Spatial Engine:</span>{' '}

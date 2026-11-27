@@ -401,8 +401,13 @@ def analyze_civic_issue(
         clean_audio_bytes, clean_audio_mime = validate_audio(audio_bytes, audio_content_type)
     gemini_client = client or _get_gemini_client()
 
+    decision_model = os.getenv("GEMINI_DECISION_MODEL", "gemini-decision-1").strip()
     t1_start = time.perf_counter()
-    decision = run_decision_gate(gemini_client, clean_bytes, mime_type, citizen_text, category_hint)
+    decision = (
+        run_decision_gate(gemini_client, clean_bytes, mime_type, citizen_text, category_hint)
+        if decision_model
+        else None
+    )
     stage1_latency_ms = int((time.perf_counter() - t1_start) * 1000)
 
     t2_start = time.perf_counter()
@@ -425,24 +430,34 @@ def analyze_civic_issue(
     if citizen_text and citizen_text.strip():
         modalities.append("text")
 
-    if decision is None:
-        stage1_verdict = "FALLBACK_PASS"
+    if not decision_model:
+        stage1_status = "SKIPPED"
+        stage1_verdict = "SKIPPED"
+        gate_model_label = "none"
+    elif decision is None:
+        stage1_status = "UNAVAILABLE"
+        stage1_verdict = "FALLBACK_USED"
+        gate_model_label = decision_model
     elif decision.get("is_civic_issue") is False:
+        stage1_status = "EXECUTED"
         stage1_verdict = "NOT_CIVIC"
+        gate_model_label = decision_model
     else:
+        stage1_status = "EXECUTED"
         stage1_verdict = "CIVIC_PASS"
+        gate_model_label = decision_model
 
     analysis.pipeline_trace = PipelineTrace(
         total_latency_ms=int((time.perf_counter() - t_start) * 1000),
         exif_stripped=True,
-        stage1_gate_model=os.getenv("GEMINI_DECISION_MODEL", "gemini-decision-1").strip()
-        if decision is not None
-        else "fallback",
+        stage1_gate_model=gate_model_label,
+        stage1_status=stage1_status,
         stage1_verdict=stage1_verdict,
         stage1_latency_ms=stage1_latency_ms,
-        stage2_triage_model=model_used or os.getenv("GEMINI_MODEL", "gemini-4-hydrogen"),
+        stage2_triage_model=model_used or os.getenv("GEMINI_MODEL", ""),
         stage2_latency_ms=stage2_latency_ms,
         modalities_used=modalities,
+        department_routing_mode="deterministic_python_mapping",
         spatial_dedup_checked=False,
         nearby_duplicates_found=0,
     )

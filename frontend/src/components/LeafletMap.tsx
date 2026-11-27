@@ -13,8 +13,8 @@ const SEVERITY_COLOR: Record<Severity, string> = {
 
 interface LeafletMapProps {
   mode: 'picker' | 'tickets';
-  pickedLat?: number;
-  pickedLng?: number;
+  pickedLat?: number | null;
+  pickedLng?: number | null;
   onPickLocation?: (lat: number, lng: number) => void;
   tickets?: Ticket[];
   heightClass?: string;
@@ -22,8 +22,8 @@ interface LeafletMapProps {
 
 export function LeafletMap({
   mode,
-  pickedLat = BENGALURU_CENTER[0],
-  pickedLng = BENGALURU_CENTER[1],
+  pickedLat = null,
+  pickedLng = null,
   onPickLocation,
   tickets = [],
   heightClass = 'h-72',
@@ -37,9 +37,10 @@ export function LeafletMap({
   useEffect(() => {
     if (!containerRef.current || mapRef.current) return;
 
+    const hasInitialPin = pickedLat !== null && pickedLng !== null;
     const map = L.map(containerRef.current, {
-      center: mode === 'picker' ? [pickedLat, pickedLng] : BENGALURU_CENTER,
-      zoom: mode === 'picker' ? 14 : 12,
+      center: mode === 'picker' && hasInitialPin ? [pickedLat, pickedLng] : BENGALURU_CENTER,
+      zoom: mode === 'picker' && hasInitialPin ? 14 : 12,
     });
 
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
@@ -88,20 +89,22 @@ export function LeafletMap({
     layer.clearLayers();
 
     if (mode === 'picker') {
-      L.circleMarker([pickedLat, pickedLng], {
-        radius: 10,
-        color: '#0f172a',
-        weight: 2,
-        fillColor: '#2563eb',
-        fillOpacity: 0.85,
-      })
-        .bindPopup(`Selected Pin<br/>${pickedLat.toFixed(5)}, ${pickedLng.toFixed(5)}`)
-        .addTo(layer);
-      map.panTo([pickedLat, pickedLng]);
+      if (pickedLat !== null && pickedLng !== null) {
+        L.circleMarker([pickedLat, pickedLng], {
+          radius: 10,
+          color: '#0f172a',
+          weight: 2,
+          fillColor: '#2563eb',
+          fillOpacity: 0.85,
+        })
+          .bindPopup(`Selected Pin<br/>${pickedLat.toFixed(5)}, ${pickedLng.toFixed(5)}`)
+          .addTo(layer);
+        map.panTo([pickedLat, pickedLng]);
+      }
     } else {
       for (const t of tickets) {
         const color = SEVERITY_COLOR[t.severity] || '#475569';
-        const sampleTag = t.is_sample ? 'Sample Demo Record' : 'Verified Live Submission';
+        const sampleTag = t.is_sample ? 'Sample Demo Record' : 'Citizen Submission';
         const marker = L.circleMarker([t.lat, t.lng], {
           radius: 9,
           color: '#ffffff',
