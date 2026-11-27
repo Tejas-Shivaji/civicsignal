@@ -20,6 +20,8 @@ export type ReviewStatus =
 
 export type TicketStatus = 'SUBMITTED' | 'UNDER_REVIEW' | 'RESOLVED';
 
+export type VerificationVerdict = 'VERIFIED_FIXED' | 'PARTIAL_FIX' | 'UNRELATED_PHOTO';
+
 export interface CivicAnalysis {
   is_civic_issue: boolean;
   category: Category;
@@ -83,6 +85,10 @@ export interface Ticket {
   created_at: string;
   updated_at: string;
   resolved_at: string | null;
+  after_image_url?: string | null;
+  verification_verdict?: VerificationVerdict | null;
+  verification_confidence?: number | null;
+  verification_summary?: string | null;
 }
 
 export interface TicketListResponse {

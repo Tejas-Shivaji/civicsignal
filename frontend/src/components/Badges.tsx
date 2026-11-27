@@ -1,5 +1,13 @@
-import { AlertTriangle, CheckCircle2, Clock, FlaskConical, ShieldCheck } from 'lucide-react';
-import type { Severity, TicketStatus } from '../types';
+import {
+  AlertTriangle,
+  CheckCircle2,
+  Clock,
+  FlaskConical,
+  ShieldAlert,
+  ShieldCheck,
+  Sparkles,
+} from 'lucide-react';
+import type { Severity, TicketStatus, VerificationVerdict } from '../types';
 
 export function SampleBadge({ isSample }: { isSample: boolean }) {
   if (isSample) {
@@ -52,6 +60,47 @@ export function StatusBadge({ status }: { status: TicketStatus }) {
     >
       <Icon className="h-3 w-3" />
       {status.replace('_', ' ')}
+    </span>
+  );
+}
+
+export function VerificationBadge({
+  verdict,
+  confidence,
+}: {
+  verdict: VerificationVerdict;
+  confidence?: number | null;
+}) {
+  const config: Record<
+    VerificationVerdict,
+    { label: string; style: string; icon: typeof ShieldCheck }
+  > = {
+    VERIFIED_FIXED: {
+      label: 'VERIFIED FIXED',
+      style: 'border-[#68dba9]/80 bg-[#85f8c4]/75 text-[#002114]',
+      icon: ShieldCheck,
+    },
+    PARTIAL_FIX: {
+      label: 'PARTIAL FIX',
+      style: 'border-[#ffb77d]/80 bg-[#ffdcc3] text-[#6e3900]',
+      icon: Sparkles,
+    },
+    UNRELATED_PHOTO: {
+      label: 'UNRELATED PHOTO',
+      style: 'border-[#ba1a1a]/30 bg-[#ffdad6] text-[#93000a]',
+      icon: ShieldAlert,
+    },
+  };
+  const { label, style, icon: Icon } = config[verdict];
+  const pct =
+    confidence !== undefined && confidence !== null ? ` · ${Math.round(confidence * 100)}%` : '';
+  return (
+    <span
+      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[11px] font-bold tracking-wide ${style}`}
+    >
+      <Icon className="h-3 w-3" />
+      {label}
+      {pct}
     </span>
   );
 }

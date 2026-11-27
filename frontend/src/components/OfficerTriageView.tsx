@@ -1,8 +1,8 @@
-import { useState } from 'react';
-import { CheckCircle2, KeyRound, Loader2, Shield } from 'lucide-react';
-import { updateComplaintStatus } from '../api';
+import { useState, type ChangeEvent } from 'react';
+import { Camera, CheckCircle2, KeyRound, Loader2, Shield, Sparkles } from 'lucide-react';
+import { getPhotoUrl, updateComplaintStatus, verifyResolution } from '../api';
 import { CATEGORY_LABELS, type Ticket, type TicketStatus } from '../types';
-import { SampleBadge, SeverityBadge, StatusBadge } from './Badges';
+import { SampleBadge, SeverityBadge, StatusBadge, VerificationBadge } from './Badges';
 
 const TOKEN_STORAGE_KEY = 'civicsignal_demo_token';
 
@@ -17,6 +17,7 @@ export function OfficerTriageView({ tickets, onUpdated }: OfficerTriageViewProps
   );
   const [pendingStatus, setPendingStatus] = useState<Record<string, TicketStatus>>({});
   const [savingId, setSavingId] = useState<string | null>(null);
+  const [verifyingId, setVerifyingId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; msg: string } | null>(null);
 
   const handleTokenChange = (val: string) => {
@@ -46,6 +47,33 @@ export function OfficerTriageView({ tickets, onUpdated }: OfficerTriageViewProps
       });
     } finally {
       setSavingId(null);
+    }
+  };
+
+  const handleAfterPhotoVerify = async (ticket: Ticket, e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (!demoToken.trim()) {
+      setFeedback({ type: 'err', msg: 'Enter X-Demo-Token first.' });
+      return;
+    }
+    setFeedback(null);
+    setVerifyingId(ticket.ticket_id);
+    try {
+      const updated = await verifyResolution(ticket.ticket_id, file, demoToken.trim());
+      onUpdated(updated);
+      setFeedback({
+        type: 'ok',
+        msg: `${updated.ticket_id} verified by Gemini 4: ${updated.verification_verdict?.replace('_', ' ')}.`,
+      });
+    } catch (err) {
+      setFeedback({
+        type: 'err',
+        msg: err instanceof Error ? err.message : 'Verification failed.',
+      });
+    } finally {
+      setVerifyingId(null);
     }
   };
 
@@ -98,53 +126,144 @@ export function OfficerTriageView({ tickets, onUpdated }: OfficerTriageViewProps
         )}
       </div>
 
-      <div className="space-y-2.5">
+      <div className="space-y-3">
         {tickets.map((t) => {
           const selected = pendingStatus[t.ticket_id] || t.status;
           const isSaving = savingId === t.ticket_id;
+          const isVerifying = verifyingId === t.ticket_id;
+          const beforeUrl = getPhotoUrl(t.photo_url);
+          const afterUrl = getPhotoUrl(t.after_image_url ?? null);
           return (
             <div
               key={t.ticket_id}
-              className="flex flex-col justify-between gap-3 rounded-2xl border border-[#bccac0]/60 bg-white p-4 shadow-xs sm:flex-row sm:items-center"
+              className="space-y-3 rounded-2xl border border-[#bccac0]/60 bg-white p-4 shadow-xs"
             >
-              <div className="space-y-1.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-sm font-bold text-[#0d1c2e]">{t.ticket_id}</span>
-                  <SampleBadge isSample={t.is_sample} />
-                  <SeverityBadge severity={t.severity} />
-                  <StatusBadge status={t.status} />
+              <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-mono text-sm font-bold text-[#0d1c2e]">{t.ticket_id}</span>
+                    <SampleBadge isSample={t.is_sample} />
+                    <SeverityBadge severity={t.severity} />
+                    <StatusBadge status={t.status} />
+                    {t.verification_verdict && (
+                      <VerificationBadge
+                        verdict={t.verification_verdict}
+                        confidence={t.verification_confidence}
+                      />
+                    )}
+                  </div>
+                  <div className="text-xs text-[#545f73]">
+                    {CATEGORY_LABELS[t.category]} &bull; {t.readable_address} &bull; Ward:{' '}
+                    <strong className="text-[#0d1c2e]">{t.ward}</strong>
+                  </div>
                 </div>
-                <div className="text-xs text-[#545f73]">
-                  {CATEGORY_LABELS[t.category]} &bull; {t.readable_address} &bull; Ward:{' '}
-                  <strong className="text-[#0d1c2e]">{t.ward}</strong>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  {t.status !== 'RESOLVED' && (
+                    <label
+                      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-[#006948]/30 bg-[#eff4ff] px-3 py-1.5 text-xs font-semibold text-[#005137] transition hover:bg-[#dce9ff] ${
+                        isVerifying ? 'pointer-events-none opacity-60' : ''
+                      }`}
+                    >
+                      {isVerifying ? (
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                      ) : (
+                        <Camera className="h-3.5 w-3.5" />
+                      )}
+                      {isVerifying ? 'Verifying…' : 'Upload After Photo & AI Verify'}
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        className="sr-only"
+                        disabled={isVerifying}
+                        onChange={(e) => handleAfterPhotoVerify(t, e)}
+                      />
+                    </label>
+                  )}
+                  <select
+                    value={selected}
+                    onChange={(e) =>
+                      setPendingStatus((prev) => ({
+                        ...prev,
+                        [t.ticket_id]: e.target.value as TicketStatus,
+                      }))
+                    }
+                    className="rounded-xl border border-[#bccac0] bg-white px-3 py-1.5 text-xs font-semibold text-[#0d1c2e]"
+                  >
+                    <option value="SUBMITTED">SUBMITTED</option>
+                    <option value="UNDER_REVIEW">UNDER_REVIEW</option>
+                    <option value="RESOLVED">RESOLVED</option>
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => handleUpdate(t)}
+                    disabled={isSaving || selected === t.status}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#006948] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#005137] disabled:cursor-not-allowed disabled:bg-[#d5e0f8] disabled:text-[#586377]"
+                  >
+                    {isSaving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                    Update
+                  </button>
                 </div>
               </div>
 
-              <div className="flex items-center gap-2">
-                <select
-                  value={selected}
-                  onChange={(e) =>
-                    setPendingStatus((prev) => ({
-                      ...prev,
-                      [t.ticket_id]: e.target.value as TicketStatus,
-                    }))
-                  }
-                  className="rounded-xl border border-[#bccac0] bg-white px-3 py-1.5 text-xs font-semibold text-[#0d1c2e]"
-                >
-                  <option value="SUBMITTED">SUBMITTED</option>
-                  <option value="UNDER_REVIEW">UNDER_REVIEW</option>
-                  <option value="RESOLVED">RESOLVED</option>
-                </select>
-                <button
-                  type="button"
-                  onClick={() => handleUpdate(t)}
-                  disabled={isSaving || selected === t.status}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#006948] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#005137] disabled:cursor-not-allowed disabled:bg-[#d5e0f8] disabled:text-[#586377]"
-                >
-                  {isSaving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                  Update
-                </button>
-              </div>
+              {(afterUrl || t.verification_verdict) && (
+                <div className="rounded-xl border border-[#d5e3fc] bg-[#f8f9ff] p-3.5">
+                  <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0d1c2e]">
+                      <Sparkles className="h-3.5 w-3.5 text-[#006948]" />
+                      Before vs. After Multimodal Verification
+                    </span>
+                    {t.verification_verdict && (
+                      <VerificationBadge
+                        verdict={t.verification_verdict}
+                        confidence={t.verification_confidence}
+                      />
+                    )}
+                  </div>
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div className="overflow-hidden rounded-lg border border-[#bccac0]/60 bg-white">
+                      <div className="border-b border-[#eff4ff] bg-[#eff4ff] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#545f73]">
+                        Before (Reported)
+                      </div>
+                      {beforeUrl ? (
+                        <img
+                          src={beforeUrl}
+                          alt="Before repair"
+                          className="h-36 w-full object-cover"
+                          loading="lazy"
+                        />
+                      ) : (
+                        <div className="flex h-36 items-center justify-center text-xs text-[#545f73]">
+                          No before photo
+                        </div>
+                      )}
+                    </div>
+                    <div className="overflow-hidden rounded-lg border border-[#bccac0]/60 bg-white">
+                      <div className="border-b border-[#eff4ff] bg-[#eff4ff] px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-[#005137]">
+                        After (Repair Proof)
+                      </div>
+                      {afterUrl ? (
+                        <img
+                          src={afterUrl}
+                          alt="After repair"
+                          className="h-36 w-full object-cover"
+                          loading="lazy"
+                        />
+                      ) : (
+                        <div className="flex h-36 items-center justify-center text-xs text-[#545f73]">
+                          Pending after photo
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  {t.verification_summary && (
+                    <p className="mt-2.5 text-xs leading-relaxed text-[#3d4a42]">
+                      <strong className="text-[#0d1c2e]">Gemini 4 Visual Diff:</strong>{' '}
+                      {t.verification_summary}
+                    </p>
+                  )}
+                </div>
+              )}
             </div>
           );
         })}

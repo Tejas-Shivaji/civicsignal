@@ -95,6 +95,29 @@ export async function updateComplaintStatus(
   return (await res.json()) as Ticket;
 }
 
+export async function verifyResolution(
+  reportId: string,
+  afterImage: File,
+  demoToken: string,
+): Promise<Ticket> {
+  const formData = new FormData();
+  formData.append('after_image', afterImage);
+  const res = await fetch(
+    `${API_BASE_URL}/api/reports/${encodeURIComponent(reportId)}/verify-resolution`,
+    {
+      method: 'POST',
+      headers: {
+        'X-Demo-Token': demoToken,
+      },
+      body: formData,
+    },
+  );
+  if (!res.ok) {
+    throw new Error(await parseError(res));
+  }
+  return (await res.json()) as Ticket;
+}
+
 export function getPhotoUrl(photoPath: string | null): string | null {
   if (!photoPath) return null;
   if (photoPath.startsWith('http://') || photoPath.startsWith('https://')) {

@@ -14,7 +14,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
-from app.gemini_service import ImageValidationError, analyze_civic_issue
+from app.gemini_service import (
+    ImageValidationError,
+    analyze_civic_issue,
+    validate_and_strip_image,
+    verify_resolution_with_gemini,
+)
 from app.schemas import (
     AnalyzeResponse,
     Category,
@@ -293,13 +298,7 @@ def get_complaint_photo(
     return Response(content=photo_bytes, media_type=mime_type)
 
 
-@app.patch("/complaints/{ticket_id}/status", response_model=Ticket)
-def update_complaint_status(
-    ticket_id: str,
-    payload: UpdateStatusRequest,
-    x_demo_token: Optional[str] = Header(default=None, alias="X-Demo-Token"),
-    storage: StorageBackend = Depends(get_storage_dep),
-) -> Ticket:
+def _require_demo_token(x_demo_token: Optional[str]) -> None:
     expected_token = os.getenv("DEMO_TOKEN", "")
     if len(expected_token) < 16:
         raise HTTPException(
@@ -312,7 +311,77 @@ def update_complaint_status(
             detail="Invalid or missing X-Demo-Token.",
         )
 
+
+@app.get("/complaints/{ticket_id}/after-photo")
+def get_complaint_after_photo(
+    ticket_id: str,
+    storage: StorageBackend = Depends(get_storage_dep),
+) -> Response:
+    result = storage.get_after_photo(ticket_id)
+    if result is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="After photo not found.")
+    photo_bytes, mime_type = result
+    return Response(content=photo_bytes, media_type=mime_type)
+
+
+@app.patch("/complaints/{ticket_id}/status", response_model=Ticket)
+def update_complaint_status(
+    ticket_id: str,
+    payload: UpdateStatusRequest,
+    x_demo_token: Optional[str] = Header(default=None, alias="X-Demo-Token"),
+    storage: StorageBackend = Depends(get_storage_dep),
+) -> Ticket:
+    _require_demo_token(x_demo_token)
+
     updated = storage.update_ticket_status(ticket_id, payload.status.value)
+    if updated is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Ticket not found.")
+    return Ticket.model_validate(updated)
+
+
+@app.post("/api/reports/{report_id}/verify-resolution", response_model=Ticket)
+async def verify_resolution_endpoint(
+    report_id: str,
+    after_image: UploadFile = File(...),
+    x_demo_token: Optional[str] = Header(default=None, alias="X-Demo-Token"),
+    storage: StorageBackend = Depends(get_storage_dep),
+) -> Ticket:
+    _require_demo_token(x_demo_token)
+
+    ticket = storage.get_ticket(report_id)
+    if ticket is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Ticket not found.")
+
+    before_photo = storage.get_photo(report_id)
+    if before_photo is None:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Original before photo not found for this ticket.",
+        )
+    before_bytes, before_mime = before_photo
+
+    raw_after = await after_image.read()
+    try:
+        after_bytes, after_mime, after_ext = validate_and_strip_image(raw_after)
+    except ImageValidationError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+    verification, _ = verify_resolution_with_gemini(
+        before_bytes=before_bytes,
+        before_mime=before_mime,
+        after_bytes=after_bytes,
+        after_mime=after_mime,
+        issue_summary=ticket.get("summary_en", ""),
+    )
+
+    updated = storage.save_resolution_verification(
+        ticket_id=report_id,
+        after_bytes=after_bytes,
+        ext=after_ext,
+        verdict=verification.verdict.value,
+        confidence=verification.confidence,
+        summary=verification.summary,
+    )
     if updated is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Ticket not found.")
     return Ticket.model_validate(updated)
@@ -330,7 +399,7 @@ def dashboard_summary(
     )
 
 
-_API_RESERVED_PREFIXES = ("health", "analyze", "complaints", "dashboard", "docs", "redoc", "openapi.json")
+_API_RESERVED_PREFIXES = ("api", "health", "analyze", "complaints", "dashboard", "docs", "redoc", "openapi.json")
 
 
 def resolve_static_dir() -> Optional[Path]:

@@ -44,6 +44,18 @@ class TicketStatus(str, Enum):
     RESOLVED = "RESOLVED"
 
 
+class VerificationVerdict(str, Enum):
+    VERIFIED_FIXED = "VERIFIED_FIXED"
+    PARTIAL_FIX = "PARTIAL_FIX"
+    UNRELATED_PHOTO = "UNRELATED_PHOTO"
+
+
+class ResolutionVerificationOutput(BaseModel):
+    verdict: VerificationVerdict
+    confidence: float = Field(ge=0.0, le=1.0)
+    summary: str
+
+
 class GeminiOutput(BaseModel):
     is_civic_issue: bool
     category: Category
@@ -118,6 +130,10 @@ class Ticket(BaseModel):
     created_at: str
     updated_at: str
     resolved_at: Optional[str] = None
+    after_image_url: Optional[str] = None
+    verification_verdict: Optional[VerificationVerdict] = None
+    verification_confidence: Optional[float] = None
+    verification_summary: Optional[str] = None
 
 
 class TicketListResponse(BaseModel):

@@ -24,7 +24,15 @@ from app.gemini_service import (  # noqa: E402
     validate_and_strip_image,
 )
 from app.main import app, rate_limiter, set_storage_for_testing  # noqa: E402
-from app.schemas import Category, GeminiOutput, Language, ReviewStatus, Severity  # noqa: E402
+from app.schemas import (  # noqa: E402
+    Category,
+    GeminiOutput,
+    Language,
+    ResolutionVerificationOutput,
+    ReviewStatus,
+    Severity,
+    VerificationVerdict,
+)
 from app.storage import LocalStorage  # noqa: E402
 
 
@@ -366,3 +374,74 @@ def test_spa_static_serving_does_not_shadow_api(tmp_path: Path, monkeypatch: pyt
     assert "CivicSignal SPA" in spa_client.get("/feed").text
     assert spa_client.get("/assets/app.js").status_code == 200
     assert spa_client.get("/complaints/nonexistent/foo").status_code == 404
+
+
+def test_verify_resolution_before_vs_after(client: TestClient) -> None:
+    img_before = _make_jpeg_with_exif()
+    img_after = _make_jpeg_with_exif()
+    ok_analysis = apply_guards(_make_analysis_output())
+
+    with patch("app.main.analyze_civic_issue", return_value=(ok_analysis, img_before, "image/jpeg", "jpg")):
+        ana = client.post("/analyze", files={"photo": ("before.jpg", img_before, "image/jpeg")}).json()
+
+    created = client.post(
+        "/complaints",
+        json={
+            "session_id": ana["session_id"],
+            "confirmed": True,
+            "lat": 12.9716,
+            "lng": 77.5946,
+            "location_source": "GPS",
+            "readable_address": "Indiranagar 100ft Rd",
+        },
+    ).json()
+    tid = created["ticket_id"]
+
+    # Unauthorized verify rejected
+    r_unauth = client.post(
+        f"/api/reports/{tid}/verify-resolution",
+        files={"after_image": ("after.jpg", img_after, "image/jpeg")},
+    )
+    assert r_unauth.status_code == 401
+
+    # PARTIAL_FIX keeps status SUBMITTED
+    partial_out = ResolutionVerificationOutput(
+        verdict=VerificationVerdict.PARTIAL_FIX,
+        confidence=0.78,
+        summary="Debris cleared on one side, pothole edge still open.",
+    )
+    with patch("app.main.verify_resolution_with_gemini", return_value=(partial_out, "gemini-4-hydrogen")):
+        r_partial = client.post(
+            f"/api/reports/{tid}/verify-resolution",
+            files={"after_image": ("after.jpg", img_after, "image/jpeg")},
+            headers={"X-Demo-Token": "test-demo-token-123456"},
+        )
+    assert r_partial.status_code == 200
+    p_data = r_partial.json()
+    assert p_data["verification_verdict"] == "PARTIAL_FIX"
+    assert p_data["status"] == "SUBMITTED"
+    assert p_data["after_image_url"] == f"/complaints/{tid}/after-photo"
+
+    # VERIFIED_FIXED auto-resolves ticket and strips EXIF from after photo
+    fixed_out = ResolutionVerificationOutput(
+        verdict=VerificationVerdict.VERIFIED_FIXED,
+        confidence=0.95,
+        summary="Asphalt patch fully covers the previous pothole.",
+    )
+    with patch("app.main.verify_resolution_with_gemini", return_value=(fixed_out, "gemini-4-hydrogen")):
+        r_fixed = client.post(
+            f"/api/reports/{tid}/verify-resolution",
+            files={"after_image": ("after.jpg", img_after, "image/jpeg")},
+            headers={"X-Demo-Token": "test-demo-token-123456"},
+        )
+    assert r_fixed.status_code == 200
+    f_data = r_fixed.json()
+    assert f_data["verification_verdict"] == "VERIFIED_FIXED"
+    assert f_data["verification_confidence"] == 0.95
+    assert f_data["status"] == "RESOLVED"
+    assert f_data["resolved_at"] is not None
+
+    after_photo_resp = client.get(f_data["after_image_url"])
+    assert after_photo_resp.status_code == 200
+    with Image.open(BytesIO(after_photo_resp.content)) as stripped:
+        assert not stripped.getexif()

@@ -8,7 +8,7 @@ import {
   type Ticket,
   type TicketStatus,
 } from '../types';
-import { SampleBadge, SeverityBadge, StatusBadge } from './Badges';
+import { SampleBadge, SeverityBadge, StatusBadge, VerificationBadge } from './Badges';
 import { LeafletMap } from './LeafletMap';
 
 interface PublicFeedViewProps {
@@ -194,6 +194,7 @@ export function PublicFeedView({ tickets, loading, onRefresh }: PublicFeedViewPr
           ) : (
             filtered.map((t) => {
               const photoSrc = getPhotoUrl(t.photo_url);
+              const afterPhotoSrc = getPhotoUrl(t.after_image_url ?? null);
               const activeStep = TIMELINE_STEPS.indexOf(t.status);
               return (
                 <article
@@ -214,6 +215,12 @@ export function PublicFeedView({ tickets, loading, onRefresh }: PublicFeedViewPr
                       </span>
                       <SeverityBadge severity={t.severity} />
                       <StatusBadge status={t.status} />
+                      {t.verification_verdict && (
+                        <VerificationBadge
+                          verdict={t.verification_verdict}
+                          confidence={t.verification_confidence}
+                        />
+                      )}
                       {t.duplicate_flag && (
                         <span className="inline-flex items-center gap-1 rounded-full border border-[#8d4b00]/30 bg-[#ffdcc3] px-2 py-0.5 text-[11px] font-semibold text-[#6e3900]">
                           <Copy className="h-3 w-3" />
@@ -222,14 +229,48 @@ export function PublicFeedView({ tickets, loading, onRefresh }: PublicFeedViewPr
                       )}
                     </div>
 
-                    {photoSrc && (
-                      <div className="mt-3 overflow-hidden rounded-xl border border-[#d5e3fc] bg-[#eff4ff]">
-                        <img
-                          src={photoSrc}
-                          alt={t.summary_en}
-                          className="h-44 w-full object-cover"
-                          loading="lazy"
-                        />
+                    {photoSrc && afterPhotoSrc ? (
+                      <div className="mt-3 grid grid-cols-2 gap-2">
+                        <div className="overflow-hidden rounded-xl border border-[#d5e3fc] bg-[#eff4ff]">
+                          <div className="bg-[#eff4ff] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#545f73]">
+                            Before
+                          </div>
+                          <img
+                            src={photoSrc}
+                            alt={t.summary_en}
+                            className="h-36 w-full object-cover"
+                            loading="lazy"
+                          />
+                        </div>
+                        <div className="overflow-hidden rounded-xl border border-[#68dba9]/60 bg-[#eff4ff]">
+                          <div className="bg-[#85f8c4]/50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#002114]">
+                            After
+                          </div>
+                          <img
+                            src={afterPhotoSrc}
+                            alt="Verified repair"
+                            className="h-36 w-full object-cover"
+                            loading="lazy"
+                          />
+                        </div>
+                      </div>
+                    ) : (
+                      photoSrc && (
+                        <div className="mt-3 overflow-hidden rounded-xl border border-[#d5e3fc] bg-[#eff4ff]">
+                          <img
+                            src={photoSrc}
+                            alt={t.summary_en}
+                            className="h-44 w-full object-cover"
+                            loading="lazy"
+                          />
+                        </div>
+                      )
+                    )}
+
+                    {t.verification_summary && (
+                      <div className="mt-2.5 rounded-xl border border-[#d5e3fc] bg-[#f8f9ff] px-3 py-2 text-xs text-[#3d4a42]">
+                        <strong className="text-[#0d1c2e]">AI Repair Check:</strong>{' '}
+                        {t.verification_summary}
                       </div>
                     )}
 

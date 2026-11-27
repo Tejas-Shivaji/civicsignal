@@ -105,6 +105,35 @@ class StorageBackend(ABC):
     def get_photo(self, ticket_id: str) -> Optional[tuple[bytes, str]]:
         pass
 
+    @abstractmethod
+    def save_resolution_verification(
+        self,
+        ticket_id: str,
+        after_bytes: bytes,
+        ext: str,
+        verdict: str,
+        confidence: float,
+        summary: str,
+    ) -> Optional[dict[str, Any]]:
+        pass
+
+    @abstractmethod
+    def get_after_photo(self, ticket_id: str) -> Optional[tuple[bytes, str]]:
+        pass
+
+
+_INTERNAL_TICKET_KEYS = {"photo_file", "after_photo_file"}
+
+
+def _public_ticket(record: dict[str, Any]) -> dict[str, Any]:
+    return {k: v for k, v in record.items() if k not in _INTERNAL_TICKET_KEYS}
+
+
+def _mime_from_ext(ext: str) -> str:
+    clean = ext.lower().lstrip(".")
+    mime_map = {"jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png", "webp": "image/webp"}
+    return mime_map.get(clean, "application/octet-stream")
+
 
 class LocalStorage(StorageBackend):
     """JSON + filesystem storage at backend/data/store.json and backend/data/uploads/."""
@@ -305,8 +334,50 @@ class LocalStorage(StorageBackend):
         if not path.exists():
             return None
         ext = path.suffix.lower().lstrip(".")
-        mime_map = {"jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png", "webp": "image/webp"}
-        return path.read_bytes(), mime_map.get(ext, "application/octet-stream")
+        return path.read_bytes(), _mime_from_ext(ext)
+
+    def save_resolution_verification(
+        self,
+        ticket_id: str,
+        after_bytes: bytes,
+        ext: str,
+        verdict: str,
+        confidence: float,
+        summary: str,
+    ) -> Optional[dict[str, Any]]:
+        now_iso = _utc_now().isoformat()
+        with self._lock:
+            store = self._read_store()
+            ticket = store.get("tickets", {}).get(ticket_id)
+            if ticket is None:
+                return None
+            after_filename = f"{ticket_id}_after.{ext}"
+            (self.uploads_dir / after_filename).write_bytes(after_bytes)
+            ticket["after_photo_file"] = after_filename
+            ticket["after_image_url"] = f"/complaints/{ticket_id}/after-photo"
+            ticket["verification_verdict"] = verdict
+            ticket["verification_confidence"] = round(float(confidence), 4)
+            ticket["verification_summary"] = summary.strip()
+            ticket["updated_at"] = now_iso
+            if verdict == "VERIFIED_FIXED":
+                ticket["status"] = "RESOLVED"
+                ticket["resolved_at"] = ticket.get("resolved_at") or now_iso
+            self._write_store(store)
+            return _public_ticket(ticket)
+
+    def get_after_photo(self, ticket_id: str) -> Optional[tuple[bytes, str]]:
+        with self._lock:
+            store = self._read_store()
+            ticket = store.get("tickets", {}).get(ticket_id)
+        if not ticket:
+            return None
+        after_file = ticket.get("after_photo_file")
+        if not after_file:
+            return None
+        path = self.uploads_dir / after_file
+        if not path.exists():
+            return None
+        return path.read_bytes(), _mime_from_ext(path.suffix)
 
 
 class FirestoreStorage(StorageBackend):
@@ -459,8 +530,50 @@ class FirestoreStorage(StorageBackend):
             return None
         data = snap.to_dict() or {}
         ext = data.get("ext", "jpg")
-        mime_map = {"jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png", "webp": "image/webp"}
-        return base64.b64decode(data["photo_b64"]), mime_map.get(ext, "application/octet-stream")
+        return base64.b64decode(data["photo_b64"]), _mime_from_ext(ext)
+
+    def save_resolution_verification(
+        self,
+        ticket_id: str,
+        after_bytes: bytes,
+        ext: str,
+        verdict: str,
+        confidence: float,
+        summary: str,
+    ) -> Optional[dict[str, Any]]:
+        doc_ref = self._db.collection("tickets").document(ticket_id)
+        snap = doc_ref.get()
+        if not snap.exists:
+            return None
+        now_iso = _utc_now().isoformat()
+        ticket = snap.to_dict() or {}
+        updates: dict[str, Any] = {
+            "after_image_url": f"/complaints/{ticket_id}/after-photo",
+            "verification_verdict": verdict,
+            "verification_confidence": round(float(confidence), 4),
+            "verification_summary": summary.strip(),
+            "updated_at": now_iso,
+        }
+        if verdict == "VERIFIED_FIXED":
+            updates["status"] = "RESOLVED"
+            updates["resolved_at"] = ticket.get("resolved_at") or now_iso
+        doc_ref.update(updates)
+        self._db.collection("ticket_after_photos").document(ticket_id).set(
+            {
+                "photo_b64": base64.b64encode(after_bytes).decode("ascii"),
+                "ext": ext,
+            }
+        )
+        ticket.update(updates)
+        return ticket
+
+    def get_after_photo(self, ticket_id: str) -> Optional[tuple[bytes, str]]:
+        snap = self._db.collection("ticket_after_photos").document(ticket_id).get()
+        if not snap.exists:
+            return None
+        data = snap.to_dict() or {}
+        ext = data.get("ext", "jpg")
+        return base64.b64decode(data["photo_b64"]), _mime_from_ext(ext)
 
 
 def get_storage() -> StorageBackend:
