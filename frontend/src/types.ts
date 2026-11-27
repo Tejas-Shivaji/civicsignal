@@ -1,0 +1,128 @@
+export type Category =
+  | 'POTHOLE'
+  | 'GARBAGE'
+  | 'WATER_LEAK'
+  | 'STREETLIGHT'
+  | 'DRAINAGE'
+  | 'OTHER_CIVIC'
+  | 'NOT_CIVIC';
+
+export type Severity = 'LOW' | 'MEDIUM' | 'HIGH';
+
+export type Language = 'kn' | 'hi' | 'ta' | 'en' | 'other';
+
+export type ReviewStatus =
+  | 'OK'
+  | 'CONFIRM'
+  | 'MANUAL_REVIEW'
+  | 'NOT_CIVIC'
+  | 'RETAKE_PHOTO';
+
+export type TicketStatus = 'SUBMITTED' | 'UNDER_REVIEW' | 'RESOLVED';
+
+export interface CivicAnalysis {
+  is_civic_issue: boolean;
+  category: Category;
+  severity: Severity;
+  department: string;
+  confidence: number;
+  image_quality_ok: boolean;
+  review_status: ReviewStatus;
+  can_submit: boolean;
+  summary_en: string;
+  detected_language: Language;
+  retake_reason: string | null;
+  decision_gated: boolean;
+  model_used: string;
+}
+
+export interface DuplicatePreview {
+  ticket_id: string;
+  category: Category;
+  status: TicketStatus;
+  distance_m: number;
+  readable_address: string;
+  created_at: string;
+}
+
+export interface AnalyzeResponse {
+  session_id: string;
+  analysis: CivicAnalysis;
+  duplicates_preview: DuplicatePreview[];
+}
+
+export interface CreateComplaintPayload {
+  session_id: string;
+  confirmed: boolean;
+  lat: number;
+  lng: number;
+  location_source: 'GPS' | 'MANUAL';
+  readable_address: string;
+}
+
+export interface Ticket {
+  ticket_id: string;
+  category: Category;
+  severity: Severity;
+  department: string;
+  summary_en: string;
+  detected_language: Language;
+  review_status: ReviewStatus;
+  confidence: number;
+  status: TicketStatus;
+  ward: string;
+  is_sample: boolean;
+  lat: number;
+  lng: number;
+  location_source: string;
+  readable_address: string;
+  citizen_text: string | null;
+  photo_url: string | null;
+  duplicate_flag: boolean;
+  possible_duplicate_ids: string[];
+  created_at: string;
+  updated_at: string;
+  resolved_at: string | null;
+}
+
+export interface TicketListResponse {
+  items: Ticket[];
+  total: int_or_number;
+  limit: number;
+  offset: number;
+}
+
+type int_or_number = number;
+
+export interface DashboardMetrics {
+  total: number;
+  by_status: Record<string, number>;
+  by_category: Record<string, number>;
+  by_severity: Record<string, number>;
+  by_department: Record<string, number>;
+  duplicate_count: number;
+  resolved_count: number;
+}
+
+export interface DashboardSummary {
+  real: DashboardMetrics;
+  sample: DashboardMetrics;
+}
+
+export const CATEGORY_LABELS: Record<Category, string> = {
+  POTHOLE: 'Pothole / Road Damage',
+  GARBAGE: 'Garbage / Waste Dump',
+  WATER_LEAK: 'Water Leak / Burst Pipe',
+  STREETLIGHT: 'Streetlight Outage',
+  DRAINAGE: 'Drainage / Waterlogging',
+  OTHER_CIVIC: 'Other Civic Hazard',
+  NOT_CIVIC: 'Not a Civic Issue',
+};
+
+export const LANGUAGE_LABELS: Record<Language, string> = {
+  kn: 'Kannada (kn)',
+  hi: 'Hindi (hi)',
+  ta: 'Tamil (ta)',
+  en: 'English (en)',
+  other: 'Other',
+};

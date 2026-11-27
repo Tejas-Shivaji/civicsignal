@@ -1,0 +1,116 @@
+import { useEffect, useRef } from 'react';
+import L from 'leaflet';
+import type { Severity, Ticket } from '../types';
+import { CATEGORY_LABELS } from '../types';
+
+const BENGALURU_CENTER: [number, number] = [12.9716, 77.5946];
+
+const SEVERITY_COLOR: Record<Severity, string> = {
+  HIGH: '#dc2626',
+  MEDIUM: '#d97706',
+  LOW: '#0284c7',
+};
+
+interface LeafletMapProps {
+  mode: 'picker' | 'tickets';
+  pickedLat?: number;
+  pickedLng?: number;
+  onPickLocation?: (lat: number, lng: number) => void;
+  tickets?: Ticket[];
+  heightClass?: string;
+}
+
+export function LeafletMap({
+  mode,
+  pickedLat = BENGALURU_CENTER[0],
+  pickedLng = BENGALURU_CENTER[1],
+  onPickLocation,
+  tickets = [],
+  heightClass = 'h-72',
+}: LeafletMapProps) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<L.Map | null>(null);
+  const layerRef = useRef<L.LayerGroup | null>(null);
+  const onPickRef = useRef(onPickLocation);
+  onPickRef.current = onPickLocation;
+
+  useEffect(() => {
+    if (!containerRef.current || mapRef.current) return;
+
+    const map = L.map(containerRef.current, {
+      center: mode === 'picker' ? [pickedLat, pickedLng] : BENGALURU_CENTER,
+      zoom: mode === 'picker' ? 14 : 12,
+    });
+
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors',
+      maxZoom: 19,
+    }).addTo(map);
+
+    const layerGroup = L.layerGroup().addTo(map);
+    mapRef.current = map;
+    layerRef.current = layerGroup;
+
+    if (mode === 'picker') {
+      map.on('click', (e: L.LeafletMouseEvent) => {
+        onPickRef.current?.(Number(e.latlng.lat.toFixed(6)), Number(e.latlng.lng.toFixed(6)));
+      });
+    }
+
+    return () => {
+      map.remove();
+      mapRef.current = null;
+      layerRef.current = null;
+    };
+  }, [mode]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    const layer = layerRef.current;
+    if (!map || !layer) return;
+
+    layer.clearLayers();
+
+    if (mode === 'picker') {
+      L.circleMarker([pickedLat, pickedLng], {
+        radius: 10,
+        color: '#0f172a',
+        weight: 2,
+        fillColor: '#2563eb',
+        fillOpacity: 0.85,
+      })
+        .bindPopup(`Selected Pin<br/>${pickedLat.toFixed(5)}, ${pickedLng.toFixed(5)}`)
+        .addTo(layer);
+      map.panTo([pickedLat, pickedLng]);
+    } else {
+      for (const t of tickets) {
+        const color = SEVERITY_COLOR[t.severity] || '#475569';
+        const sampleTag = t.is_sample ? 'Sample Demo Record' : 'Verified Live Submission';
+        const marker = L.circleMarker([t.lat, t.lng], {
+          radius: 9,
+          color: '#ffffff',
+          weight: 2,
+          fillColor: color,
+          fillOpacity: 0.9,
+        });
+        marker.bindPopup(
+          `<div style="min-width:190px;font-size:12px;">
+            <div style="font-weight:700;color:#0f172a;">${t.ticket_id}</div>
+            <div style="color:#334155;margin-top:2px;">${CATEGORY_LABELS[t.category]} &bull; <strong>${t.severity}</strong></div>
+            <div style="color:#475569;margin-top:2px;">${t.readable_address}</div>
+            <div style="margin-top:4px;font-size:11px;color:${t.is_sample ? '#b45309' : '#047857'};font-weight:600;">${sampleTag}</div>
+            <div style="margin-top:2px;font-size:11px;color:#64748b;">Status: ${t.status}</div>
+          </div>`,
+        );
+        marker.addTo(layer);
+      }
+    }
+  }, [mode, pickedLat, pickedLng, tickets]);
+
+  return (
+    <div
+      ref={containerRef}
+      className={`w-full overflow-hidden rounded-xl border border-slate-200 ${heightClass}`}
+    />
+  );
+}
