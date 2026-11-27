@@ -1,0 +1,146 @@
+from __future__ import annotations
+
+from enum import Enum
+from typing import Optional
+
+from pydantic import BaseModel, Field
+
+
+class Category(str, Enum):
+    POTHOLE = "POTHOLE"
+    GARBAGE = "GARBAGE"
+    WATER_LEAK = "WATER_LEAK"
+    STREETLIGHT = "STREETLIGHT"
+    DRAINAGE = "DRAINAGE"
+    OTHER_CIVIC = "OTHER_CIVIC"
+    NOT_CIVIC = "NOT_CIVIC"
+
+
+class Severity(str, Enum):
+    LOW = "LOW"
+    MEDIUM = "MEDIUM"
+    HIGH = "HIGH"
+
+
+class Language(str, Enum):
+    KN = "kn"
+    HI = "hi"
+    TA = "ta"
+    EN = "en"
+    OTHER = "other"
+
+
+class ReviewStatus(str, Enum):
+    OK = "OK"
+    CONFIRM = "CONFIRM"
+    MANUAL_REVIEW = "MANUAL_REVIEW"
+    NOT_CIVIC = "NOT_CIVIC"
+    RETAKE_PHOTO = "RETAKE_PHOTO"
+
+
+class TicketStatus(str, Enum):
+    SUBMITTED = "SUBMITTED"
+    UNDER_REVIEW = "UNDER_REVIEW"
+    RESOLVED = "RESOLVED"
+
+
+class GeminiOutput(BaseModel):
+    is_civic_issue: bool
+    category: Category
+    severity: Severity
+    confidence: float = Field(ge=0.0, le=1.0)
+    image_quality_ok: bool
+    summary_en: str
+    detected_language: Language
+    retake_reason: Optional[str] = None
+
+
+class CivicAnalysis(BaseModel):
+    is_civic_issue: bool
+    category: Category
+    severity: Severity
+    department: str
+    confidence: float = Field(ge=0.0, le=1.0)
+    image_quality_ok: bool
+    review_status: ReviewStatus
+    can_submit: bool
+    summary_en: str
+    detected_language: Language
+    retake_reason: Optional[str] = None
+    decision_gated: bool = False
+    model_used: str = ""
+
+
+class DuplicatePreview(BaseModel):
+    ticket_id: str
+    category: Category
+    status: TicketStatus
+    distance_m: float
+    readable_address: str
+    created_at: str
+
+
+class AnalyzeResponse(BaseModel):
+    session_id: str
+    analysis: CivicAnalysis
+    duplicates_preview: list[DuplicatePreview] = Field(default_factory=list)
+
+
+class CreateComplaintRequest(BaseModel):
+    session_id: str
+    confirmed: bool
+    lat: float = Field(ge=-90.0, le=90.0)
+    lng: float = Field(ge=-180.0, le=180.0)
+    location_source: str = Field(min_length=1, max_length=64)
+    readable_address: str = Field(min_length=1, max_length=500)
+
+
+class Ticket(BaseModel):
+    ticket_id: str
+    category: Category
+    severity: Severity
+    department: str
+    summary_en: str
+    detected_language: Language
+    review_status: ReviewStatus
+    confidence: float
+    status: TicketStatus
+    ward: str
+    is_sample: bool
+    lat: float
+    lng: float
+    location_source: str
+    readable_address: str
+    citizen_text: Optional[str] = None
+    photo_url: Optional[str] = None
+    duplicate_flag: bool = False
+    possible_duplicate_ids: list[str] = Field(default_factory=list)
+    created_at: str
+    updated_at: str
+    resolved_at: Optional[str] = None
+
+
+class TicketListResponse(BaseModel):
+    items: list[Ticket]
+    total: int
+    limit: int
+    offset: int
+
+
+class UpdateStatusRequest(BaseModel):
+    status: TicketStatus
+
+
+class DashboardMetrics(BaseModel):
+    total: int
+    by_status: dict[str, int]
+    by_category: dict[str, int]
+    by_severity: dict[str, int]
+    by_department: dict[str, int]
+    duplicate_count: int
+    resolved_count: int
+
+
+class DashboardSummary(BaseModel):
+    real: DashboardMetrics
+    sample: DashboardMetrics

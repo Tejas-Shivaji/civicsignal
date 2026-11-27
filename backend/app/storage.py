@@ -1,0 +1,470 @@
+from __future__ import annotations
+
+import base64
+import json
+import math
+import os
+import threading
+import uuid
+from abc import ABC, abstractmethod
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any, Optional
+
+from app.seed_data import get_seed_tickets
+
+SESSION_TTL_SECONDS = 30 * 60
+DUPLICATE_RADIUS_METERS = 100.0
+DUPLICATE_WINDOW_DAYS = 7
+
+
+def haversine_meters(lat1: float, lng1: float, lat2: float, lng2: float) -> float:
+    """Calculate great-circle distance between two coordinates in meters."""
+    r = 6_371_000.0
+    phi1, phi2 = math.radians(lat1), math.radians(lat2)
+    dphi = math.radians(lat2 - lat1)
+    dlambda = math.radians(lng2 - lng1)
+    a = math.sin(dphi / 2.0) ** 2 + math.cos(phi1) * math.cos(phi2) * math.sin(dlambda / 2.0) ** 2
+    return 2.0 * r * math.atan2(math.sqrt(a), math.sqrt(1.0 - a))
+
+
+def _utc_now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _parse_iso(ts: str) -> datetime:
+    dt = datetime.fromisoformat(ts)
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt
+
+
+class SessionNotFoundError(Exception):
+    pass
+
+
+class SessionExpiredError(Exception):
+    pass
+
+
+class SessionAlreadyUsedError(Exception):
+    pass
+
+
+class StorageBackend(ABC):
+    @abstractmethod
+    def create_session(
+        self,
+        analysis: dict[str, Any],
+        photo_bytes: bytes,
+        mime_type: str,
+        ext: str,
+        citizen_text: Optional[str],
+    ) -> str:
+        pass
+
+    @abstractmethod
+    def consume_session(self, session_id: str) -> dict[str, Any]:
+        pass
+
+    @abstractmethod
+    def find_duplicates(
+        self,
+        category: str,
+        lat: float,
+        lng: float,
+        now: Optional[datetime] = None,
+    ) -> list[dict[str, Any]]:
+        pass
+
+    @abstractmethod
+    def create_ticket(self, ticket_data: dict[str, Any], photo_bytes: bytes, ext: str) -> dict[str, Any]:
+        pass
+
+    @abstractmethod
+    def get_ticket(self, ticket_id: str) -> Optional[dict[str, Any]]:
+        pass
+
+    @abstractmethod
+    def list_tickets(
+        self,
+        limit: int = 20,
+        offset: int = 0,
+        status: Optional[str] = None,
+        category: Optional[str] = None,
+        ward: Optional[str] = None,
+        is_sample: Optional[bool] = None,
+    ) -> tuple[list[dict[str, Any]], int]:
+        pass
+
+    @abstractmethod
+    def update_ticket_status(self, ticket_id: str, new_status: str) -> Optional[dict[str, Any]]:
+        pass
+
+    @abstractmethod
+    def get_photo(self, ticket_id: str) -> Optional[tuple[bytes, str]]:
+        pass
+
+
+class LocalStorage(StorageBackend):
+    """JSON + filesystem storage at backend/data/store.json and backend/data/uploads/."""
+
+    def __init__(self, data_dir: Optional[Path] = None) -> None:
+        base_dir = data_dir or (Path(__file__).resolve().parent.parent / "data")
+        self.data_dir = Path(base_dir)
+        self.uploads_dir = self.data_dir / "uploads"
+        self.store_path = self.data_dir / "store.json"
+        self._lock = threading.Lock()
+        self.data_dir.mkdir(parents=True, exist_ok=True)
+        self.uploads_dir.mkdir(parents=True, exist_ok=True)
+        self._ensure_initialized()
+
+    def _read_store(self) -> dict[str, Any]:
+        if not self.store_path.exists():
+            return {"sessions": {}, "tickets": {}, "seq": 0}
+        with self.store_path.open("r", encoding="utf-8") as fh:
+            return json.load(fh)
+
+    def _write_store(self, data: dict[str, Any]) -> None:
+        tmp_path = self.store_path.with_suffix(".tmp")
+        with tmp_path.open("w", encoding="utf-8") as fh:
+            json.dump(data, fh, indent=2)
+        tmp_path.replace(self.store_path)
+
+    def _ensure_initialized(self) -> None:
+        with self._lock:
+            store = self._read_store()
+            tickets = store.setdefault("tickets", {})
+            if not any(t.get("is_sample") for t in tickets.values()):
+                for seed in get_seed_tickets():
+                    tickets[seed["ticket_id"]] = seed
+                store.setdefault("sessions", {})
+                store.setdefault("seq", 0)
+                self._write_store(store)
+
+    def create_session(
+        self,
+        analysis: dict[str, Any],
+        photo_bytes: bytes,
+        mime_type: str,
+        ext: str,
+        citizen_text: Optional[str],
+    ) -> str:
+        session_id = uuid.uuid4().hex
+        now = _utc_now()
+        expires_at = now + timedelta(seconds=SESSION_TTL_SECONDS)
+        record = {
+            "session_id": session_id,
+            "analysis": analysis,
+            "photo_b64": base64.b64encode(photo_bytes).decode("ascii"),
+            "mime_type": mime_type,
+            "ext": ext,
+            "citizen_text": citizen_text,
+            "created_at": now.isoformat(),
+            "expires_at": expires_at.isoformat(),
+            "used": False,
+        }
+        with self._lock:
+            store = self._read_store()
+            store.setdefault("sessions", {})[session_id] = record
+            self._write_store(store)
+        return session_id
+
+    def consume_session(self, session_id: str) -> dict[str, Any]:
+        with self._lock:
+            store = self._read_store()
+            sessions = store.get("sessions", {})
+            session = sessions.get(session_id)
+            if session is None:
+                raise SessionNotFoundError("Analysis session not found.")
+            if session.get("used"):
+                raise SessionAlreadyUsedError("Analysis session already used.")
+            if _utc_now() > _parse_iso(session["expires_at"]):
+                raise SessionExpiredError("Analysis session expired.")
+            session["used"] = True
+            self._write_store(store)
+            return dict(session)
+
+    def find_duplicates(
+        self,
+        category: str,
+        lat: float,
+        lng: float,
+        now: Optional[datetime] = None,
+    ) -> list[dict[str, Any]]:
+        ref_time = now or _utc_now()
+        cutoff = ref_time - timedelta(days=DUPLICATE_WINDOW_DAYS)
+        matches: list[dict[str, Any]] = []
+        with self._lock:
+            store = self._read_store()
+            tickets = store.get("tickets", {}).values()
+        for t in tickets:
+            if t.get("category") != category:
+                continue
+            created_dt = _parse_iso(t["created_at"])
+            if created_dt < cutoff:
+                continue
+            dist = haversine_meters(lat, lng, float(t["lat"]), float(t["lng"]))
+            if dist <= DUPLICATE_RADIUS_METERS:
+                matches.append(
+                    {
+                        "ticket_id": t["ticket_id"],
+                        "category": t["category"],
+                        "status": t["status"],
+                        "distance_m": round(dist, 2),
+                        "readable_address": t["readable_address"],
+                        "created_at": t["created_at"],
+                    }
+                )
+        matches.sort(key=lambda x: x["distance_m"])
+        return matches
+
+    def create_ticket(self, ticket_data: dict[str, Any], photo_bytes: bytes, ext: str) -> dict[str, Any]:
+        with self._lock:
+            store = self._read_store()
+            seq = int(store.get("seq", 0)) + 1
+            store["seq"] = seq
+            ticket_id = f"CS-2026-{seq:06d}"
+            photo_filename = f"{ticket_id}.{ext}"
+            photo_path = self.uploads_dir / photo_filename
+            photo_path.write_bytes(photo_bytes)
+
+            record = {
+                **ticket_data,
+                "ticket_id": ticket_id,
+                "photo_url": f"/complaints/{ticket_id}/photo",
+                "photo_file": photo_filename,
+            }
+            store.setdefault("tickets", {})[ticket_id] = record
+            self._write_store(store)
+            return {k: v for k, v in record.items() if k != "photo_file"}
+
+    def get_ticket(self, ticket_id: str) -> Optional[dict[str, Any]]:
+        with self._lock:
+            store = self._read_store()
+            t = store.get("tickets", {}).get(ticket_id)
+            if t is None:
+                return None
+            return {k: v for k, v in t.items() if k != "photo_file"}
+
+    def list_tickets(
+        self,
+        limit: int = 20,
+        offset: int = 0,
+        status: Optional[str] = None,
+        category: Optional[str] = None,
+        ward: Optional[str] = None,
+        is_sample: Optional[bool] = None,
+    ) -> tuple[list[dict[str, Any]], int]:
+        with self._lock:
+            store = self._read_store()
+            items = list(store.get("tickets", {}).values())
+
+        filtered: list[dict[str, Any]] = []
+        for t in items:
+            if status is not None and t.get("status") != status:
+                continue
+            if category is not None and t.get("category") != category:
+                continue
+            if ward is not None and t.get("ward", "").lower() != ward.lower():
+                continue
+            if is_sample is not None and bool(t.get("is_sample")) != is_sample:
+                continue
+            filtered.append({k: v for k, v in t.items() if k != "photo_file"})
+
+        filtered.sort(key=lambda x: x["created_at"], reverse=True)
+        total = len(filtered)
+        return filtered[offset : offset + limit], total
+
+    def update_ticket_status(self, ticket_id: str, new_status: str) -> Optional[dict[str, Any]]:
+        now_iso = _utc_now().isoformat()
+        with self._lock:
+            store = self._read_store()
+            ticket = store.get("tickets", {}).get(ticket_id)
+            if ticket is None:
+                return None
+            ticket["status"] = new_status
+            ticket["updated_at"] = now_iso
+            if new_status == "RESOLVED":
+                ticket["resolved_at"] = ticket.get("resolved_at") or now_iso
+            else:
+                ticket["resolved_at"] = None
+            self._write_store(store)
+            return {k: v for k, v in ticket.items() if k != "photo_file"}
+
+    def get_photo(self, ticket_id: str) -> Optional[tuple[bytes, str]]:
+        with self._lock:
+            store = self._read_store()
+            ticket = store.get("tickets", {}).get(ticket_id)
+        if not ticket:
+            return None
+        photo_file = ticket.get("photo_file")
+        if not photo_file:
+            return None
+        path = self.uploads_dir / photo_file
+        if not path.exists():
+            return None
+        ext = path.suffix.lower().lstrip(".")
+        mime_map = {"jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png", "webp": "image/webp"}
+        return path.read_bytes(), mime_map.get(ext, "application/octet-stream")
+
+
+class FirestoreStorage(StorageBackend):
+    """Google Cloud Firestore storage backend (for production deployment)."""
+
+    def __init__(self, project_id: Optional[str] = None) -> None:
+        try:
+            from google.cloud import firestore  # type: ignore
+        except ImportError as exc:
+            raise RuntimeError(
+                "google-cloud-firestore is required when STORAGE_BACKEND=firestore"
+            ) from exc
+        self._db = firestore.Client(project=project_id or os.getenv("GOOGLE_CLOUD_PROJECT"))
+        self._ensure_seeded()
+
+    def _ensure_seeded(self) -> None:
+        existing = list(self._db.collection("tickets").where("is_sample", "==", True).limit(1).stream())
+        if not existing:
+            for seed in get_seed_tickets():
+                self._db.collection("tickets").document(seed["ticket_id"]).set(seed)
+
+    def create_session(
+        self,
+        analysis: dict[str, Any],
+        photo_bytes: bytes,
+        mime_type: str,
+        ext: str,
+        citizen_text: Optional[str],
+    ) -> str:
+        session_id = uuid.uuid4().hex
+        now = _utc_now()
+        self._db.collection("sessions").document(session_id).set(
+            {
+                "session_id": session_id,
+                "analysis": analysis,
+                "photo_b64": base64.b64encode(photo_bytes).decode("ascii"),
+                "mime_type": mime_type,
+                "ext": ext,
+                "citizen_text": citizen_text,
+                "created_at": now.isoformat(),
+                "expires_at": (now + timedelta(seconds=SESSION_TTL_SECONDS)).isoformat(),
+                "used": False,
+            }
+        )
+        return session_id
+
+    def consume_session(self, session_id: str) -> dict[str, Any]:
+        doc_ref = self._db.collection("sessions").document(session_id)
+        snap = doc_ref.get()
+        if not snap.exists:
+            raise SessionNotFoundError("Analysis session not found.")
+        session = snap.to_dict() or {}
+        if session.get("used"):
+            raise SessionAlreadyUsedError("Analysis session already used.")
+        if _utc_now() > _parse_iso(session["expires_at"]):
+            raise SessionExpiredError("Analysis session expired.")
+        doc_ref.update({"used": True})
+        session["used"] = True
+        return session
+
+    def find_duplicates(
+        self,
+        category: str,
+        lat: float,
+        lng: float,
+        now: Optional[datetime] = None,
+    ) -> list[dict[str, Any]]:
+        ref_time = now or _utc_now()
+        cutoff = ref_time - timedelta(days=DUPLICATE_WINDOW_DAYS)
+        snaps = self._db.collection("tickets").where("category", "==", category).stream()
+        matches: list[dict[str, Any]] = []
+        for s in snaps:
+            t = s.to_dict() or {}
+            if _parse_iso(t["created_at"]) < cutoff:
+                continue
+            dist = haversine_meters(lat, lng, float(t["lat"]), float(t["lng"]))
+            if dist <= DUPLICATE_RADIUS_METERS:
+                matches.append(
+                    {
+                        "ticket_id": t["ticket_id"],
+                        "category": t["category"],
+                        "status": t["status"],
+                        "distance_m": round(dist, 2),
+                        "readable_address": t["readable_address"],
+                        "created_at": t["created_at"],
+                    }
+                )
+        matches.sort(key=lambda x: x["distance_m"])
+        return matches
+
+    def create_ticket(self, ticket_data: dict[str, Any], photo_bytes: bytes, ext: str) -> dict[str, Any]:
+        ticket_id = f"CS-2026-{uuid.uuid4().hex[:6].upper()}"
+        record = {
+            **ticket_data,
+            "ticket_id": ticket_id,
+            "photo_url": f"/complaints/{ticket_id}/photo",
+        }
+        self._db.collection("tickets").document(ticket_id).set(record)
+        self._db.collection("ticket_photos").document(ticket_id).set(
+            {
+                "photo_b64": base64.b64encode(photo_bytes).decode("ascii"),
+                "ext": ext,
+            }
+        )
+        return record
+
+    def get_ticket(self, ticket_id: str) -> Optional[dict[str, Any]]:
+        snap = self._db.collection("tickets").document(ticket_id).get()
+        return snap.to_dict() if snap.exists else None
+
+    def list_tickets(
+        self,
+        limit: int = 20,
+        offset: int = 0,
+        status: Optional[str] = None,
+        category: Optional[str] = None,
+        ward: Optional[str] = None,
+        is_sample: Optional[bool] = None,
+    ) -> tuple[list[dict[str, Any]], int]:
+        items = [s.to_dict() for s in self._db.collection("tickets").stream()]
+        filtered = [
+            t
+            for t in items
+            if t
+            and (status is None or t.get("status") == status)
+            and (category is None or t.get("category") == category)
+            and (ward is None or t.get("ward", "").lower() == ward.lower())
+            and (is_sample is None or bool(t.get("is_sample")) == is_sample)
+        ]
+        filtered.sort(key=lambda x: x["created_at"], reverse=True)
+        return filtered[offset : offset + limit], len(filtered)
+
+    def update_ticket_status(self, ticket_id: str, new_status: str) -> Optional[dict[str, Any]]:
+        doc_ref = self._db.collection("tickets").document(ticket_id)
+        snap = doc_ref.get()
+        if not snap.exists:
+            return None
+        now_iso = _utc_now().isoformat()
+        ticket = snap.to_dict() or {}
+        resolved_at = (ticket.get("resolved_at") or now_iso) if new_status == "RESOLVED" else None
+        doc_ref.update({"status": new_status, "updated_at": now_iso, "resolved_at": resolved_at})
+        ticket["status"] = new_status
+        ticket["updated_at"] = now_iso
+        ticket["resolved_at"] = resolved_at
+        return ticket
+
+    def get_photo(self, ticket_id: str) -> Optional[tuple[bytes, str]]:
+        snap = self._db.collection("ticket_photos").document(ticket_id).get()
+        if not snap.exists:
+            return None
+        data = snap.to_dict() or {}
+        ext = data.get("ext", "jpg")
+        mime_map = {"jpg": "image/jpeg", "jpeg": "image/jpeg", "png": "image/png", "webp": "image/webp"}
+        return base64.b64decode(data["photo_b64"]), mime_map.get(ext, "application/octet-stream")
+
+
+def get_storage() -> StorageBackend:
+    backend = os.getenv("STORAGE_BACKEND", "local").strip().lower()
+    if backend == "firestore":
+        return FirestoreStorage()
+    return LocalStorage()
