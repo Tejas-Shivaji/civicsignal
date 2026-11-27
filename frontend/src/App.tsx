@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { BarChart3, FilePlus2, Globe2, Shield, ShieldCheck } from 'lucide-react';
+import { BarChart3, FilePlus2, Globe2, Info, Shield, ShieldCheck } from 'lucide-react';
 import { getDashboardSummary, listComplaints } from './api';
+import { ArchitectureModal } from './components/ArchitectureModal';
 import { DashboardView } from './components/DashboardView';
 import { OfficerTriageView } from './components/OfficerTriageView';
 import { PublicFeedView } from './components/PublicFeedView';
@@ -17,6 +18,7 @@ export function App() {
   const [tickets, setTickets] = useState<Ticket[]>([]);
   const [summary, setSummary] = useState<DashboardSummary | null>(null);
   const [loadingData, setLoadingData] = useState(false);
+  const [showArchitecture, setShowArchitecture] = useState(false);
 
   const loadAll = useCallback(async () => {
     setLoadingData(true);
@@ -86,27 +88,37 @@ export function App() {
             </div>
           </div>
 
-          <nav className="flex items-center gap-1 rounded-2xl border border-[#d5e3fc] bg-[#eff4ff] p-1 overflow-x-auto">
-            {tabs.map((tab) => {
-              const Icon = tab.icon;
-              const active = activeTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveTab(tab.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-all ${
-                    active
-                      ? 'bg-[#006948] text-white shadow-sm'
-                      : 'text-[#545f73] hover:bg-white/70 hover:text-[#0d1c2e]'
-                  }`}
-                >
-                  <Icon className="h-3.5 w-3.5 shrink-0" />
-                  {tab.label}
-                </button>
-              );
-            })}
-          </nav>
+          <div className="flex items-center gap-2">
+            <nav className="flex items-center gap-1 rounded-2xl border border-[#d5e3fc] bg-[#eff4ff] p-1 overflow-x-auto">
+              {tabs.map((tab) => {
+                const Icon = tab.icon;
+                const active = activeTab === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => setActiveTab(tab.id)}
+                    className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold whitespace-nowrap transition-all ${
+                      active
+                        ? 'bg-[#006948] text-white shadow-sm'
+                        : 'text-[#545f73] hover:bg-white/70 hover:text-[#0d1c2e]'
+                    }`}
+                  >
+                    <Icon className="h-3.5 w-3.5 shrink-0" />
+                    {tab.label}
+                  </button>
+                );
+              })}
+            </nav>
+            <button
+              type="button"
+              onClick={() => setShowArchitecture(true)}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#bccac0] bg-white px-3 py-1.5 text-xs font-semibold text-[#0d1c2e] whitespace-nowrap shadow-xs transition hover:border-[#006948] hover:bg-[#eff4ff]"
+            >
+              <Info className="h-3.5 w-3.5 text-[#006948]" />
+              Architecture
+            </button>
+          </div>
         </div>
       </header>
 
@@ -133,6 +145,8 @@ export function App() {
       <footer className="border-t border-[#bccac0]/40 bg-[#eff4ff] px-4 py-4 text-center text-xs font-medium text-[#3c475a]">
         {TRUST_BANNER}
       </footer>
+
+      <ArchitectureModal open={showArchitecture} onClose={() => setShowArchitecture(false)} />
     </div>
   );
 }
