@@ -11,6 +11,15 @@ const SEVERITY_COLOR: Record<Severity, string> = {
   LOW: '#0284c7',
 };
 
+function escapeHtml(value: unknown): string {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
 interface LeafletMapProps {
   mode: 'picker' | 'tickets';
   pickedLat?: number | null;
@@ -111,7 +120,7 @@ export function LeafletMap({
             ? t.possible_duplicate_ids[0]
             : null);
         const dupHtml = duplicateOf
-          ? `<div style="margin-top:3px;font-size:11px;color:#b45309;font-weight:700;">Possible Duplicate of ${duplicateOf}</div>`
+          ? `<div style="margin-top:3px;font-size:11px;color:#b45309;font-weight:700;">Possible Duplicate of ${escapeHtml(duplicateOf)}</div>`
           : '';
         const marker = L.circleMarker([t.lat, t.lng], {
           radius: 9,
@@ -122,12 +131,12 @@ export function LeafletMap({
         });
         marker.bindPopup(
           `<div style="min-width:190px;font-size:12px;">
-            <div class="cs-popup-title">${t.ticket_id}</div>
-            <div class="cs-popup-meta">${CATEGORY_LABELS[t.category]} &bull; <strong>${t.severity}</strong></div>
-            <div class="cs-popup-addr">${t.readable_address}</div>
-            <div style="margin-top:4px;font-size:11px;color:${t.is_sample ? '#d97706' : '#10b981'};font-weight:600;">${sampleTag}</div>
+            <div class="cs-popup-title">${escapeHtml(t.ticket_id)}</div>
+            <div class="cs-popup-meta">${escapeHtml(CATEGORY_LABELS[t.category] || t.category)} &bull; <strong>${escapeHtml(t.severity)}</strong></div>
+            <div class="cs-popup-addr">${escapeHtml(t.readable_address)}</div>
+            <div style="margin-top:4px;font-size:11px;color:${t.is_sample ? '#d97706' : '#10b981'};font-weight:600;">${escapeHtml(sampleTag)}</div>
             ${dupHtml}
-            <div class="cs-popup-status">Status: ${t.status}</div>
+            <div class="cs-popup-status">Status: ${escapeHtml(t.status)}</div>
           </div>`,
         );
         marker.addTo(layer);

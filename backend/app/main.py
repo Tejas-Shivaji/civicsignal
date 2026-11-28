@@ -13,9 +13,11 @@ from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Query, 
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.concurrency import run_in_threadpool
 
 from app.gemini_service import (
     AudioValidationError,
+    GeminiUnavailableError,
     ImageValidationError,
     MAX_AUDIO_BYTES,
     MAX_IMAGE_BYTES,
@@ -39,6 +41,7 @@ from app.schemas import (
     UpdateStatusRequest,
 )
 from app.storage import (
+    InvalidStatusTransition,
     SessionAlreadyUsedError,
     SessionExpiredError,
     SessionNotFoundError,
@@ -48,12 +51,12 @@ from app.storage import (
 
 load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
-RATE_LIMIT_MAX = 10
+RATE_LIMIT_MAX = int(os.getenv("RATE_LIMIT_PER_HOUR", "60"))
 RATE_LIMIT_WINDOW_SECONDS = 3600
 
 
 class AnalyzeRateLimiter:
-    """In-memory per-IP sliding window rate limiter (10 requests/hour)."""
+    """In-memory per-IP sliding window rate limiter."""
 
     def __init__(self, max_requests: int = RATE_LIMIT_MAX, window_seconds: int = RATE_LIMIT_WINDOW_SECONDS) -> None:
         self.max_requests = max_requests
@@ -70,7 +73,7 @@ class AnalyzeRateLimiter:
                 self._hits[client_ip] = recent
                 raise HTTPException(
                     status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-                    detail="Rate limit exceeded: max 10 /analyze requests per hour per IP.",
+                    detail=f"Rate limit exceeded: max {self.max_requests} /analyze requests per hour per IP.",
                 )
             recent.append(now)
             self._hits[client_ip] = recent
@@ -154,7 +157,7 @@ def health() -> dict[str, Any]:
         for m in os.getenv("GEMINI_FALLBACK_MODELS", "").split(",")
         if m.strip()
     ]
-    decision_model = os.getenv("GEMINI_DECISION_MODEL", "gemini-decision-1").strip()
+    decision_model = os.getenv("GEMINI_DECISION_MODEL", "").strip()
     return {
         "status": "ok",
         "storage_backend": os.getenv("STORAGE_BACKEND", "local"),
@@ -209,7 +212,8 @@ async def analyze_endpoint(
     raw_audio = await _read_upload_limited(audio, MAX_AUDIO_BYTES, "Audio") if audio is not None else None
     audio_ct = audio.content_type if audio is not None else None
     try:
-        analysis, clean_bytes, mime_type, ext = analyze_civic_issue(
+        analysis, clean_bytes, mime_type, ext = await run_in_threadpool(
+            analyze_civic_issue,
             raw_bytes,
             citizen_text=clean_citizen_text,
             category_hint=clean_category_hint,
@@ -219,6 +223,12 @@ async def analyze_endpoint(
         )
     except (ImageValidationError, AudioValidationError) as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+    except GeminiUnavailableError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+            headers={"Retry-After": "30"},
+        ) from exc
 
     session_id = storage.create_session(
         analysis=analysis.model_dump(mode="json"),
@@ -252,7 +262,7 @@ async def analyze_endpoint(
             modalities.append("audio")
         if citizen_text and citizen_text.strip():
             modalities.append("text")
-        decision_model = os.getenv("GEMINI_DECISION_MODEL", "gemini-decision-1").strip()
+        decision_model = os.getenv("GEMINI_DECISION_MODEL", "").strip()
         trace = PipelineTrace(
             total_latency_ms=total_ms,
             exif_stripped=True,
@@ -445,7 +455,10 @@ def update_complaint_status(
 ) -> Ticket:
     _require_demo_token(x_demo_token)
 
-    updated = storage.update_ticket_status(ticket_id, payload.status.value)
+    try:
+        updated = storage.update_ticket_status(ticket_id, payload.status.value)
+    except InvalidStatusTransition as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=str(exc)) from exc
     if updated is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Ticket not found.")
     return Ticket.model_validate(updated)
@@ -480,13 +493,21 @@ async def verify_resolution_endpoint(
     except ImageValidationError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
 
-    verification, _ = verify_resolution_with_gemini(
-        before_bytes=before_bytes,
-        before_mime=before_mime,
-        after_bytes=after_bytes,
-        after_mime=after_mime,
-        issue_summary=ticket.get("summary_en", ""),
-    )
+    try:
+        verification, _ = await run_in_threadpool(
+            verify_resolution_with_gemini,
+            before_bytes=before_bytes,
+            before_mime=before_mime,
+            after_bytes=after_bytes,
+            after_mime=after_mime,
+            issue_summary=ticket.get("summary_en", ""),
+        )
+    except GeminiUnavailableError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+            headers={"Retry-After": "30"},
+        ) from exc
 
     updated = storage.save_resolution_verification(
         ticket_id=report_id,

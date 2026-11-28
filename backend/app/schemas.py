@@ -60,6 +60,7 @@ class GeminiOutput(BaseModel):
     is_civic_issue: bool
     category: Category
     severity: Severity
+    severity_reason: str = ""
     confidence: float = Field(ge=0.0, le=1.0)
     image_quality_ok: bool
     summary_en: str
@@ -72,7 +73,7 @@ class PipelineTrace(BaseModel):
     total_latency_ms: int
     exif_stripped: bool = True
     stage1_gate_model: str
-    stage1_status: str = "UNAVAILABLE"
+    stage1_status: str = "SKIPPED"
     stage1_verdict: str
     stage1_latency_ms: int
     stage2_triage_model: str
@@ -87,6 +88,7 @@ class CivicAnalysis(BaseModel):
     is_civic_issue: bool
     category: Category
     severity: Severity
+    severity_reason: str = ""
     department: str
     confidence: float = Field(ge=0.0, le=1.0)
     image_quality_ok: bool
@@ -125,7 +127,7 @@ class CreateComplaintRequest(BaseModel):
     lat: float = Field(ge=-90.0, le=90.0)
     lng: float = Field(ge=-180.0, le=180.0)
     location_source: str = Field(min_length=1, max_length=64)
-    readable_address: str = Field(min_length=1, max_length=500)
+    readable_address: str = Field(min_length=1, max_length=200)
 
     @field_validator("location_source", "readable_address")
     @classmethod

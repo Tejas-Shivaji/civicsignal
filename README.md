@@ -25,7 +25,7 @@ CivicSignal turns street photos and multilingual citizen notes (Kannada, Hindi, 
 ```powershell
 cd backend
 $env:PYTHONUTF8 = "1"
-C:\New folder\Projects\CivicSignal\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
 ```
 
 Run tests:
@@ -33,7 +33,7 @@ Run tests:
 ```powershell
 cd backend
 $env:PYTHONUTF8 = "1"
-C:\New folder\Projects\CivicSignal\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe -m pytest -v
 ```
 
 ### 2. Frontend (React + TypeScript + Vite)
@@ -50,7 +50,7 @@ Vite dev server runs on `http://localhost:5173` and targets `http://localhost:80
 
 ## Deploy to Google Cloud Run (1 Command)
 
-See [DEPLOY.md](DEPLOY.md) for prerequisites and local Docker verification.
+Create a gitignored `env.yaml` (see [DEPLOY.md](DEPLOY.md) for required keys and Production Firestore + GCS setup):
 
 ```bash
 gcloud run deploy civicsignal \
@@ -58,5 +58,7 @@ gcloud run deploy civicsignal \
   --region asia-south1 \
   --allow-unauthenticated \
   --port 8080 \
-  --set-env-vars "GEMINI_API_KEY=<YOUR_KEY>,GEMINI_MODEL=gemini-4-hydrogen,GEMINI_FALLBACK_MODELS=gemini-3.5-flash-lite,gemini-4-neon,gemini-4-argon,STORAGE_BACKEND=firestore,GCP_PROJECT_ID=<YOUR_PROJECT_ID>,GCS_BUCKET_NAME=<YOUR_BUCKET>,DEMO_TOKEN=<16_PLUS_CHAR_TOKEN>"
+  --min-instances 1 \
+  --max-instances 1 \
+  --env-vars-file env.yaml
 ```

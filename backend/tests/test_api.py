@@ -336,7 +336,8 @@ def test_patch_status_auth_and_dashboard_separation(client: TestClient) -> None:
     assert r_ok.json()["resolved_at"] is not None
 
 
-def test_analyze_rate_limit(client: TestClient) -> None:
+def test_analyze_rate_limit(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(rate_limiter, "max_requests", 10)
     img_bytes = _make_jpeg_with_exif()
     ok_analysis = apply_guards(_make_analysis_output())
     with patch("app.main.analyze_civic_issue", return_value=(ok_analysis, img_bytes, "image/jpeg", "jpg")):
@@ -631,7 +632,8 @@ def test_pipeline_trace_stage1_status_accuracy(client: TestClient, monkeypatch: 
     mock_client = MagicMock()
     mock_client.models.generate_content.return_value = SimpleNamespace(parsed=mocked_output)
 
-    # 1. Stage 1 unavailable -> stage1_status == UNAVAILABLE, stage1_verdict == FALLBACK_USED
+    # 1. Stage 1 configured but unavailable -> stage1_status == UNAVAILABLE, stage1_verdict == FALLBACK_USED
+    monkeypatch.setenv("GEMINI_DECISION_MODEL", "gemini-decision-1")
     mock_client.decisions.create.side_effect = RuntimeError("Decisions API unavailable")
     with patch("app.gemini_service._get_gemini_client", return_value=mock_client):
         r_unavail = client.post(
@@ -771,15 +773,15 @@ def test_duplicate_detection_boundaries_and_sample_isolation(tmp_path: Path) -> 
     # Sample records must NOT appear in real duplicate detection
     assert store.find_duplicates("POTHOLE", base_lat, base_lng, now=now) == []
 
-    # 1 degree latitude ~ 111,195 m -> test 149m / 150m / 151m radius boundaries
-    lat_149m = base_lat + (149.0 / 111_195.0)
-    lat_150m = base_lat + (149.9 / 111_195.0)
-    lat_151m = base_lat + (152.0 / 111_195.0)
-    assert haversine_meters(base_lat, base_lng, lat_149m, base_lng) < 150.0
-    assert haversine_meters(base_lat, base_lng, lat_150m, base_lng) <= 150.0
-    assert haversine_meters(base_lat, base_lng, lat_151m, base_lng) > 150.0
+    # 1 degree latitude ~ 111,195 m -> strict 100m boundary + active sample isolation
+    lat_99m = base_lat + (99.0 / 111_195.0)
+    lat_100m = base_lat + (99.9 / 111_195.0)
+    lat_101m = base_lat + (101.5 / 111_195.0)
+    assert haversine_meters(base_lat, base_lng, lat_99m, base_lng) < 100.0
+    assert haversine_meters(base_lat, base_lng, lat_100m, base_lng) <= 100.0
+    assert haversine_meters(base_lat, base_lng, lat_101m, base_lng) > 100.0
 
-    def _add(lat_v: float, created_at: datetime, addr: str) -> str:
+    def _add(lat_v: float, created_at: datetime, addr: str, is_sample: bool = False) -> str:
         t = store.create_ticket(
             {
                 "category": "POTHOLE",
@@ -791,7 +793,7 @@ def test_duplicate_detection_boundaries_and_sample_isolation(tmp_path: Path) -> 
                 "confidence": 0.9,
                 "status": "SUBMITTED",
                 "ward": "Unassigned",
-                "is_sample": False,
+                "is_sample": is_sample,
                 "lat": lat_v,
                 "lng": base_lng,
                 "location_source": "GPS",
@@ -808,22 +810,20 @@ def test_duplicate_detection_boundaries_and_sample_isolation(tmp_path: Path) -> 
         )
         return t["ticket_id"]
 
-    id_149 = _add(lat_149m, now - timedelta(days=6, hours=23), "Distinct Rd A")
-    id_150 = _add(lat_150m, now, "Distinct Rd B")
-    id_151 = _add(lat_151m, now, "Distinct Rd C")
+    id_99 = _add(lat_99m, now - timedelta(days=6, hours=23), "Distinct Rd A")
+    id_100 = _add(lat_100m, now, "Distinct Rd B")
+    id_101 = _add(lat_101m, now, "Distinct Rd C")
     id_old = _add(base_lat, now - timedelta(days=7, hours=1), "Distinct Rd D")
-    # >285m away but identical normalized location_label links as duplicate
-    id_same_label = _add(base_lat + (285.0 / 111_195.0), now, "Seegehalli, Bangalore")
+    # Active non-resolved sample ticket at exact coords must still be ignored
+    id_active_sample = _add(base_lat, now, "Sample Active Rd", is_sample=True)
 
-    matches = store.find_duplicates(
-        "POTHOLE", base_lat, base_lng, now=now, location_label="Seegehalli,Bangalore"
-    )
+    matches = store.find_duplicates("POTHOLE", base_lat, base_lng, now=now)
     matched_ids = {m["ticket_id"] for m in matches}
-    assert id_149 in matched_ids
-    assert id_150 in matched_ids
-    assert id_same_label in matched_ids
-    assert id_151 not in matched_ids
+    assert id_99 in matched_ids
+    assert id_100 in matched_ids
+    assert id_101 not in matched_ids
     assert id_old not in matched_ids
+    assert id_active_sample not in matched_ids
 
 
 def test_demo_token_rejects_short_default_and_unrelated_verdict(
@@ -1007,3 +1007,79 @@ def test_local_storage_backfills_unlinked_duplicate_on_init(tmp_path: Path) -> N
     LocalStorage(data_dir=data_dir)
     persisted_after = json.loads((data_dir / "store.json").read_text(encoding="utf-8"))
     assert persisted_before == persisted_after
+
+
+def test_forward_only_status_xss_address_and_503_exhaustion(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    img_bytes = _make_jpeg_with_exif()
+    ok = apply_guards(
+        _make_analysis_output().model_copy(
+            update={"severity_reason": "Deep road crater visible across active traffic lane."}
+        )
+    )
+    with patch("app.main.analyze_civic_issue", return_value=(ok, img_bytes, "image/jpeg", "jpg")):
+        ana = client.post("/analyze", files={"photo": ("p.jpg", img_bytes, "image/jpeg")})
+    assert ana.status_code == 200
+    assert (
+        ana.json()["analysis"]["severity_reason"]
+        == "Deep road crater visible across active traffic lane."
+    )
+    sid = ana.json()["session_id"]
+
+    # >200 chars readable_address rejected with 422
+    too_long = client.post(
+        "/complaints",
+        json={
+            "session_id": sid,
+            "confirmed": True,
+            "lat": 12.9716,
+            "lng": 77.5946,
+            "location_source": "MAP_PIN",
+            "readable_address": "A" * 201,
+        },
+    )
+    assert too_long.status_code == 422
+
+    # HTML/XSS chars in readable_address accepted safely (<=200 chars; escaped on Leaflet render)
+    created = client.post(
+        "/complaints",
+        json={
+            "session_id": sid,
+            "confirmed": True,
+            "lat": 12.9716,
+            "lng": 77.5946,
+            "location_source": "MAP_PIN",
+            "readable_address": '<img src=x onerror="alert(1)"> MG Road',
+        },
+    )
+    assert created.status_code == 201
+    tid = created.json()["ticket_id"]
+
+    # Forward-only transition: SUBMITTED -> RESOLVED succeeds, RESOLVED -> SUBMITTED returns 409
+    r_res = client.patch(
+        f"/complaints/{tid}/status",
+        json={"status": "RESOLVED"},
+        headers={"X-Demo-Token": "test-demo-token-123456"},
+    )
+    assert r_res.status_code == 200
+    assert r_res.json()["resolved_at"] is not None
+
+    r_rev = client.patch(
+        f"/complaints/{tid}/status",
+        json={"status": "SUBMITTED"},
+        headers={"X-Demo-Token": "test-demo-token-123456"},
+    )
+    assert r_rev.status_code == 409
+    assert client.get(f"/complaints/{tid}").json()["resolved_at"] is not None
+
+    # All configured Gemini models failing transiently -> 503 with Retry-After: 30
+    monkeypatch.setenv("GEMINI_MODEL", "gemini-4-hydrogen")
+    monkeypatch.setenv("GEMINI_FALLBACK_MODELS", "gemini-3.5-flash-lite")
+    monkeypatch.setenv("GEMINI_DECISION_MODEL", "")
+    failing_client = MagicMock()
+    failing_client.models.generate_content.side_effect = RuntimeError("429 RESOURCE_EXHAUSTED")
+    with patch("app.gemini_service._get_gemini_client", return_value=failing_client):
+        r_503 = client.post("/analyze", files={"photo": ("p.jpg", img_bytes, "image/jpeg")})
+    assert r_503.status_code == 503
+    assert r_503.headers.get("retry-after") == "30"

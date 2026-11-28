@@ -4,6 +4,7 @@ __pycache__/
 .env
 .env.*
 !.env.example
+env.yaml
 node_modules/
 dist/
 build/

@@ -215,22 +215,25 @@ export function OfficerTriageView({ tickets, onUpdated }: OfficerTriageViewProps
                   )}
                   <select
                     value={selected}
+                    disabled={t.status === 'RESOLVED'}
                     onChange={(e) =>
                       setPendingStatus((prev) => ({
                         ...prev,
                         [t.ticket_id]: e.target.value as TicketStatus,
                       }))
                     }
-                    className="rounded-xl border border-[#bccac0] bg-white px-3 py-1.5 text-xs font-semibold text-[#0d1c2e] dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
+                    className="rounded-xl border border-[#bccac0] bg-white px-3 py-1.5 text-xs font-semibold text-[#0d1c2e] disabled:opacity-60 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
                   >
-                    <option value="SUBMITTED">SUBMITTED</option>
-                    <option value="UNDER_REVIEW">UNDER_REVIEW</option>
+                    {t.status === 'SUBMITTED' && <option value="SUBMITTED">SUBMITTED</option>}
+                    {t.status !== 'RESOLVED' && (
+                      <option value="UNDER_REVIEW">UNDER_REVIEW</option>
+                    )}
                     <option value="RESOLVED">RESOLVED</option>
                   </select>
                   <button
                     type="button"
                     onClick={() => handleUpdate(t)}
-                    disabled={isSaving || selected === t.status}
+                    disabled={isSaving || selected === t.status || t.status === 'RESOLVED'}
                     className="inline-flex items-center gap-1.5 rounded-xl bg-[#006948] px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-[#005137] disabled:cursor-not-allowed disabled:bg-[#d5e0f8] disabled:text-[#586377] dark:bg-emerald-600 dark:hover:bg-emerald-500 dark:disabled:bg-slate-800 dark:disabled:text-slate-500"
                   >
                     {isSaving && <Loader2 className="h-3.5 w-3.5 animate-spin" />}

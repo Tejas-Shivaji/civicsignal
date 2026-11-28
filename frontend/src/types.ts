@@ -26,6 +26,7 @@ export interface CivicAnalysis {
   is_civic_issue: boolean;
   category: Category;
   severity: Severity;
+  severity_reason?: string;
   department: string;
   confidence: number;
   image_quality_ok: boolean;

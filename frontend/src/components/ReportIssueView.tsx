@@ -21,7 +21,7 @@ import {
   Upload,
   Zap,
 } from 'lucide-react';
-import { analyzeEvidence, createComplaint } from '../api';
+import { ApiError, analyzeEvidence, createComplaint } from '../api';
 import {
   CATEGORY_LABELS,
   LANGUAGE_LABELS,
@@ -154,12 +154,25 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
   const timerRef = useRef<number | null>(null);
   const analyzingRef = useRef(false);
   const submittingRef = useRef(false);
+  const previewUrlRef = useRef<string | null>(null);
+
+  const replacePhotoPreview = (nextUrl: string | null) => {
+    if (previewUrlRef.current) {
+      URL.revokeObjectURL(previewUrlRef.current);
+    }
+    previewUrlRef.current = nextUrl;
+    setPhotoPreview(nextUrl);
+  };
 
   useEffect(() => {
     return () => {
       if (timerRef.current !== null) window.clearInterval(timerRef.current);
       if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
         mediaRecorderRef.current.stop();
+      }
+      if (previewUrlRef.current) {
+        URL.revokeObjectURL(previewUrlRef.current);
+        previewUrlRef.current = null;
       }
     };
   }, []);
@@ -242,16 +255,15 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
     setActiveSampleCategory('');
     setPhotoFile(file);
     if (file) {
-      const url = URL.createObjectURL(file);
-      setPhotoPreview(url);
+      replacePhotoPreview(URL.createObjectURL(file));
     } else {
-      setPhotoPreview(null);
+      replacePhotoPreview(null);
     }
   };
 
   const resetPhoto = () => {
     setPhotoFile(null);
-    setPhotoPreview(null);
+    replacePhotoPreview(null);
     setAnalysisResult(null);
     setConfirmed(false);
     setActiveSampleCategory('');
@@ -278,7 +290,7 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
       const blob = await res.blob();
       const file = new File([blob], sample.filename, { type: blob.type || 'image/jpeg' });
       setPhotoFile(file);
-      setPhotoPreview(URL.createObjectURL(file));
+      replacePhotoPreview(URL.createObjectURL(file));
       setCitizenText(sample.note);
       setActiveSampleCategory(sample.category || '');
       if (sample.lat !== undefined && sample.lng !== undefined) {
@@ -394,7 +406,13 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
       setReceipt(ticket);
       onSubmitted(ticket);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to submit complaint.');
+      if (err instanceof ApiError && (err.status === 404 || err.status === 410)) {
+        setAnalysisResult(null);
+        setConfirmed(false);
+        setError('Analysis session expired — please click Analyse Issue again.');
+      } else {
+        setError(err instanceof Error ? err.message : 'Failed to submit complaint.');
+      }
     } finally {
       submittingRef.current = false;
       setSubmitting(false);
@@ -1091,6 +1109,12 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
                   <p className="text-sm leading-relaxed text-[#3d4a42] dark:text-slate-300">
                     {analysis.summary_en}
                   </p>
+                  {analysis.severity_reason && (
+                    <div className="rounded-lg border border-[#d5e3fc]/80 bg-white/70 px-3 py-2 text-xs text-[#3d4a42] dark:border-slate-800 dark:bg-slate-900/70 dark:text-slate-300">
+                      <strong className="text-[#0d1c2e] dark:text-white">Severity Reason:</strong>{' '}
+                      {analysis.severity_reason}
+                    </div>
+                  )}
 
                   {/* Confidence bar */}
                   <div>

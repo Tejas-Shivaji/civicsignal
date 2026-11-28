@@ -13,6 +13,16 @@ export const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL ?? (import.meta.env.PROD ? '' : 'http://localhost:8000')
 ).replace(/\/+$/, '');
 
+export class ApiError extends Error {
+  status: number;
+
+  constructor(message: string, status: number) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
 async function parseError(res: Response): Promise<string> {
   try {
     const data = (await res.json()) as {
@@ -41,7 +51,7 @@ export async function analyzeEvidence(formData: FormData): Promise<AnalyzeRespon
     body: formData,
   });
   if (!res.ok) {
-    throw new Error(await parseError(res));
+    throw new ApiError(await parseError(res), res.status);
   }
   return (await res.json()) as AnalyzeResponse;
 }
@@ -53,7 +63,7 @@ export async function createComplaint(payload: CreateComplaintPayload): Promise<
     body: JSON.stringify(payload),
   });
   if (!res.ok) {
-    throw new Error(await parseError(res));
+    throw new ApiError(await parseError(res), res.status);
   }
   return (await res.json()) as Ticket;
 }

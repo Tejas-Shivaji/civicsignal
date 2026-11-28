@@ -15,7 +15,7 @@ from typing import Any, Optional
 from app.seed_data import get_seed_tickets
 
 SESSION_TTL_SECONDS = 30 * 60
-DUPLICATE_RADIUS_METERS = 150.0
+DUPLICATE_RADIUS_METERS = 100.0
 DUPLICATE_WINDOW_DAYS = 7
 
 
@@ -50,15 +50,6 @@ def _normalize_category(category: str) -> str:
     return norm
 
 
-def _normalize_location_label(ticket_or_label: Any) -> str:
-    if isinstance(ticket_or_label, dict):
-        raw = ticket_or_label.get("location_label") or ticket_or_label.get("readable_address") or ""
-    else:
-        raw = str(ticket_or_label or "")
-    collapsed = " ".join(raw.strip().lower().split())
-    return re.sub(r"\s*,\s*", ",", collapsed)
-
-
 def _match_duplicate_records(
     tickets: Any,
     category: str,
@@ -70,10 +61,11 @@ def _match_duplicate_records(
     ref_time = now or _utc_now()
     cutoff = ref_time - timedelta(days=DUPLICATE_WINDOW_DAYS)
     target_cat = _normalize_category(category)
-    target_label = _normalize_location_label(location_label)
-    scored: list[tuple[bool, str, float, dict[str, Any]]] = []
+    scored: list[tuple[str, float, dict[str, Any]]] = []
     for t in tickets:
         if not t:
+            continue
+        if t.get("is_sample", False):
             continue
         if t.get("status") not in _NON_RESOLVED_STATUSES:
             continue
@@ -83,8 +75,7 @@ def _match_duplicate_records(
         if created_dt < cutoff:
             continue
         dist = haversine_meters(lat, lng, float(t["lat"]), float(t["lng"]))
-        same_label = bool(target_label) and _normalize_location_label(t) == target_label
-        if dist <= DUPLICATE_RADIUS_METERS or same_label:
+        if dist <= DUPLICATE_RADIUS_METERS:
             entry = {
                 "ticket_id": t["ticket_id"],
                 "category": t["category"],
@@ -93,9 +84,9 @@ def _match_duplicate_records(
                 "readable_address": t["readable_address"],
                 "created_at": t["created_at"],
             }
-            scored.append((bool(t.get("is_sample")), t["created_at"], dist, entry))
-    scored.sort(key=lambda item: (item[0], item[1], item[2]))
-    return [item[3] for item in scored]
+            scored.append((t["created_at"], dist, entry))
+    scored.sort(key=lambda item: (item[0], item[1]))
+    return [item[2] for item in scored]
 
 
 class SessionNotFoundError(Exception):
@@ -108,6 +99,17 @@ class SessionExpiredError(Exception):
 
 class SessionAlreadyUsedError(Exception):
     pass
+
+
+class InvalidStatusTransition(Exception):
+    pass
+
+
+_ALLOWED_STATUS_TRANSITIONS: dict[str, set[str]] = {
+    "SUBMITTED": {"UNDER_REVIEW", "RESOLVED"},
+    "UNDER_REVIEW": {"RESOLVED"},
+    "RESOLVED": set(),
+}
 
 
 class StorageBackend(ABC):
@@ -421,14 +423,17 @@ class LocalStorage(StorageBackend):
             ticket = store.get("tickets", {}).get(ticket_id)
             if ticket is None:
                 return None
+            current_status = ticket.get("status", "")
+            if new_status not in _ALLOWED_STATUS_TRANSITIONS.get(current_status, set()):
+                raise InvalidStatusTransition(
+                    f"Cannot transition ticket from {current_status} to {new_status}."
+                )
             ticket["status"] = new_status
             ticket["updated_at"] = now_iso
             if new_status == "RESOLVED":
                 ticket["resolved_at"] = ticket.get("resolved_at") or now_iso
-            else:
-                ticket["resolved_at"] = None
             self._write_store(store)
-            return {k: v for k, v in ticket.items() if k != "photo_file"}
+            return _public_ticket(ticket)
 
     def get_photo(self, ticket_id: str) -> Optional[tuple[bytes, str]]:
         with self._lock:
@@ -644,7 +649,12 @@ class FirestoreStorage(StorageBackend):
             return None
         now_iso = _utc_now().isoformat()
         ticket = snap.to_dict() or {}
-        resolved_at = (ticket.get("resolved_at") or now_iso) if new_status == "RESOLVED" else None
+        current_status = ticket.get("status", "")
+        if new_status not in _ALLOWED_STATUS_TRANSITIONS.get(current_status, set()):
+            raise InvalidStatusTransition(
+                f"Cannot transition ticket from {current_status} to {new_status}."
+            )
+        resolved_at = (ticket.get("resolved_at") or now_iso) if new_status == "RESOLVED" else ticket.get("resolved_at")
         doc_ref.update({"status": new_status, "updated_at": now_iso, "resolved_at": resolved_at})
         ticket["status"] = new_status
         ticket["updated_at"] = now_iso
