@@ -1,9 +1,9 @@
-fastapi>=0.115.0
-uvicorn[standard]>=0.32.0
-python-dotenv>=1.0.1
-python-multipart>=0.0.12
-pillow>=11.0.0
-google-genai>=1.0.0
+fastapi==0.165.0
+uvicorn[standard]==0.54.0
+python-dotenv==1.2.4
+python-multipart==0.0.34
+pillow==13.0.0
+google-genai==3.6.1
 google-cloud-firestore>=2.19.0
 google-cloud-storage>=2.18.0
-pydantic>=2.9.0
+pydantic==2.14.4

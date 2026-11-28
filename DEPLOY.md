@@ -35,12 +35,13 @@ gcloud services enable \
 | `GEMINI_API_KEY` | Server-side Gemini API key (never exposed to frontend) |
 | `GEMINI_MODEL` | Primary Gemini model ID (e.g., `gemini-4-hydrogen`) |
 | `GEMINI_FALLBACK_MODELS` | Comma-separated fallback model IDs |
-| `GEMINI_DECISION_MODEL` | Optional Stage 1 gate model (defaults to `gemini-decision-1`; set empty to skip) |
+| `GEMINI_DECISION_MODEL` | Optional Stage 1 gate model (skipped by default unless explicitly configured) |
 | `STORAGE_BACKEND` | `local` (ephemeral single-container demo) or `firestore` (persistent Firestore + GCS) |
 | `GCP_PROJECT_ID` | GCP project ID (used when `STORAGE_BACKEND=firestore`) |
 | `GCS_BUCKET_NAME` | Private Cloud Storage bucket name (**required** when `STORAGE_BACKEND=firestore`) |
 | `DEMO_TOKEN` | Server-side token (>= 16 chars) protecting simulated officer triage & verification |
 | `RATE_LIMIT_PER_HOUR` | Per-IP `/analyze` rate limit per hour (default: `60`) |
+| `DAILY_GEMINI_CAP` | Instance-wide UTC daily cap across `/analyze` and `/verify-resolution` Gemini calls (default: `300`) |
 | `CORS_ORIGINS` | Comma-separated allowed origins (defaults to `http://localhost:5173`; unnecessary for same-origin single-container) |
 
 ---
@@ -96,6 +97,7 @@ GEMINI_FALLBACK_MODELS: "gemini-3.5-flash-lite,gemini-4-neon,gemini-4-argon"
 STORAGE_BACKEND: "local"
 DEMO_TOKEN: "<16_PLUS_CHAR_RANDOM_TOKEN>"
 RATE_LIMIT_PER_HOUR: "60"
+DAILY_GEMINI_CAP: "300"
 ```
 
 Deploy with:
@@ -192,4 +194,4 @@ gcloud run services update-traffic civicsignal \
 
 - **Cloud Run:** 1 vCPU / 512 MiB RAM with min-instances `0` (scale-to-zero) typically stays within GCP's monthly free tier for low-traffic demos (~USD \$0–\$5/month depending on traffic).
 - **Firestore + GCS:** Low-volume prototype storage and reads/writes typically fall within free-tier quotas (~USD \$0–\$2/month).
-- **Gemini API:** Pay-per-token/image/audio call according to your Google AI / Vertex AI plan; `/analyze` enforces a 10 requests/hour/IP rate limit to protect quota.
+- **Gemini API:** Pay-per-token/image/audio call according to your Google AI / Vertex AI plan; `/analyze` enforces `RATE_LIMIT_PER_HOUR` (default `60` req/hr/IP) and both Gemini endpoints enforce `DAILY_GEMINI_CAP` (default `300` calls/UTC day) to protect quota.

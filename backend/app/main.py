@@ -53,6 +53,39 @@ load_dotenv(Path(__file__).resolve().parent.parent / ".env")
 
 RATE_LIMIT_MAX = int(os.getenv("RATE_LIMIT_PER_HOUR", "60"))
 RATE_LIMIT_WINDOW_SECONDS = 3600
+DAILY_GEMINI_CAP = int(os.getenv("DAILY_GEMINI_CAP", "300"))
+
+
+class DailyGeminiQuotaLimiter:
+    """Thread-safe UTC daily cap across Gemini-backed endpoints on this instance."""
+
+    def __init__(self, max_requests: int = DAILY_GEMINI_CAP) -> None:
+        self.max_requests = max_requests
+        self._day: Optional[str] = None
+        self._count: int = 0
+        self._lock = threading.Lock()
+
+    def check_and_record(self) -> None:
+        today = datetime.now(timezone.utc).date().isoformat()
+        with self._lock:
+            if self._day != today:
+                self._day = today
+                self._count = 0
+            if self._count >= self.max_requests:
+                raise HTTPException(
+                    status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                    detail=(
+                        f"Daily Gemini quota limit reached (max {self.max_requests} requests per UTC day). "
+                        "Please retry after UTC midnight."
+                    ),
+                    headers={"Retry-After": "3600"},
+                )
+            self._count += 1
+
+    def reset(self) -> None:
+        with self._lock:
+            self._day = None
+            self._count = 0
 
 
 class AnalyzeRateLimiter:
@@ -84,6 +117,7 @@ class AnalyzeRateLimiter:
 
 
 rate_limiter = AnalyzeRateLimiter()
+daily_quota_limiter = DailyGeminiQuotaLimiter()
 _storage_instance: Optional[StorageBackend] = None
 
 
@@ -202,6 +236,7 @@ async def analyze_endpoint(
 ) -> AnalyzeResponse:
     client_ip = request.client.host if request.client else "unknown"
     rate_limiter.check_and_record(client_ip)
+    daily_quota_limiter.check_and_record()
     t_req_start = time.perf_counter()
 
     clean_citizen_text = citizen_text.strip() if citizen_text and citizen_text.strip() else None
@@ -492,6 +527,8 @@ async def verify_resolution_endpoint(
         )
     except ImageValidationError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+    daily_quota_limiter.check_and_record()
 
     try:
         verification, _ = await run_in_threadpool(

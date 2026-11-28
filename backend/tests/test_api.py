@@ -23,7 +23,7 @@ from app.gemini_service import (  # noqa: E402
     run_gemini_analysis,
     validate_and_strip_image,
 )
-from app.main import app, rate_limiter, set_storage_for_testing  # noqa: E402
+from app.main import app, daily_quota_limiter, rate_limiter, set_storage_for_testing  # noqa: E402
 from app.schemas import (  # noqa: E402
     Category,
     GeminiOutput,
@@ -74,6 +74,7 @@ def client(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> TestClient:
     storage = LocalStorage(data_dir=tmp_path / "data")
     set_storage_for_testing(storage)
     rate_limiter.reset()
+    daily_quota_limiter.reset()
     with TestClient(app) as tc:
         yield tc
     set_storage_for_testing(None)
@@ -1083,3 +1084,52 @@ def test_forward_only_status_xss_address_and_503_exhaustion(
         r_503 = client.post("/analyze", files={"photo": ("p.jpg", img_bytes, "image/jpeg")})
     assert r_503.status_code == 503
     assert r_503.headers.get("retry-after") == "30"
+
+
+def test_daily_gemini_quota_cap_across_endpoints(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(daily_quota_limiter, "max_requests", 2)
+    img_before = _make_jpeg_with_exif(width=200, height=150)
+    img_after = _make_jpeg_with_exif(width=220, height=160)
+    ok_analysis = apply_guards(_make_analysis_output())
+
+    with patch("app.main.analyze_civic_issue", return_value=(ok_analysis, img_before, "image/jpeg", "jpg")):
+        ana = client.post("/analyze", files={"photo": ("before.jpg", img_before, "image/jpeg")})
+        assert ana.status_code == 200
+    tid = client.post(
+        "/complaints",
+        json={
+            "session_id": ana.json()["session_id"],
+            "confirmed": True,
+            "lat": 12.9716,
+            "lng": 77.5946,
+            "location_source": "MAP_PIN",
+            "readable_address": "100 Feet Road, Indiranagar",
+        },
+    ).json()["ticket_id"]
+
+    ver_out = ResolutionVerificationOutput(
+        verdict=VerificationVerdict.PARTIAL_FIX,
+        confidence=0.92,
+        summary="Road surface patched cleanly.",
+    )
+    with patch("app.main.verify_resolution_with_gemini", return_value=(ver_out, "gemini-4-hydrogen")):
+        r_ver = client.post(
+            f"/api/reports/{tid}/verify-resolution",
+            files={"after_image": ("after.jpg", img_after, "image/jpeg")},
+            headers={"X-Demo-Token": "test-demo-token-123456"},
+        )
+        assert r_ver.status_code == 200
+
+    # 3rd Gemini-backed call hits DAILY_GEMINI_CAP across endpoints -> 429
+    r_capped_analyze = client.post("/analyze", files={"photo": ("p.jpg", img_before, "image/jpeg")})
+    assert r_capped_analyze.status_code == 429
+    assert "Daily Gemini quota" in r_capped_analyze.json()["detail"]
+
+    r_capped_verify = client.post(
+        f"/api/reports/{tid}/verify-resolution",
+        files={"after_image": ("after.jpg", img_after, "image/jpeg")},
+        headers={"X-Demo-Token": "test-demo-token-123456"},
+    )
+    assert r_capped_verify.status_code == 429

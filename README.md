@@ -11,9 +11,9 @@ CivicSignal turns street photos and multilingual citizen notes (Kannada, Hindi, 
 
 1. **Privacy & Image Hygiene (`backend/app/gemini_service.py`):** Streaming 8 MB upload guard, Pillow MIME-verification, aspect-ratio resize for `> 2048 px` smartphone photos (`LANCZOS`), and re-encoding to strip all EXIF/GPS metadata before storage or inference.
 2. **Two-Stage Gemini Pipeline:**
-   - **Stage 1 (`GEMINI_DECISION_MODEL`, optional):** Calibrated civic-issue gating when available, falling back cleanly if unavailable or skipped.
+   - **Stage 1 (`GEMINI_DECISION_MODEL`, optional / skipped unless configured):** Calibrated civic-issue gating when enabled, falling back cleanly if unavailable or skipped.
    - **Stage 2 (`GEMINI_MODEL` with `GEMINI_FALLBACK_MODELS`):** Structured multimodal triage (`GeminiOutput` across photo + text + optional `<= 5 MB` voice note), deterministic Python `DEPARTMENTS` suggestion mapping, `apply_guards()` (`can_submit` only for `OK`/`CONFIRM` with confidence `>= 0.55`), and Before-vs-After resolution verification.
-3. **Trust & Deduplication (`backend/app/storage.py`, `backend/app/main.py`):** 30-minute single-use atomic analysis sessions (with rollback on persistence failure), 100 m Haversine + 7-day same-category duplicate detection, Cloud Storage (`GCS_BUCKET_NAME`) for production images, and strict separation between **Citizen Submissions** (`is_sample: false`, `ward: "Unassigned"`) and **Sample Bengaluru Demo Data** (`is_sample: true`, 18 seeded cases).
+3. **Trust, Mapping & Quota Guards (`backend/app/storage.py`, `backend/app/main.py`):** 30-minute single-use atomic analysis sessions (with rollback on persistence failure), 100 m Haversine + 7-day same-category duplicate detection, Leaflet + OpenStreetMap interactive maps, per-IP (`RATE_LIMIT_PER_HOUR`, default `60`) + UTC daily Gemini quota (`DAILY_GEMINI_CAP`, default `300`) caps, Cloud Storage (`GCS_BUCKET_NAME`) for production images, and strict separation between **Citizen Submissions** (`is_sample: false`, `ward: "Unassigned"`) and **Sample Bengaluru Demo Data** (`is_sample: true`, 18 seeded cases).
 4. **Single-Container Production:** Multi-stage `Dockerfile` builds the React/Vite/Tailwind SPA (`frontend/`) and serves it directly from FastAPI (`backend/app/main.py`) on port `8080`.
 
 ---

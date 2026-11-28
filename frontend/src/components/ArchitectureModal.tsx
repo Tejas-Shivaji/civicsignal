@@ -27,15 +27,15 @@ export function ArchitectureModal({ open, onClose, health }: ArchitectureModalPr
       : 'None configured';
   const stage1Badge = health?.stage1_gate_enabled
     ? health.stage1_gate_model || 'Enabled'
-    : 'Disabled / Fallback';
+    : 'Optional · Skipped';
 
   const stages = [
     {
       step: '01',
-      title: 'Privacy & Spatial Guard',
-      badge: 'Pillow + Haversine',
+      title: 'Privacy, Spatial Guard & Map',
+      badge: 'Pillow · Leaflet + OSM',
       description:
-        'Strips EXIF GPS metadata from uploads, resizes >2048px images, and checks a 100m / 7-day duplicate radius.',
+        'Strips EXIF GPS metadata from uploads, resizes >2048px images, checks a 100m / 7-day duplicate radius, and renders interactive Leaflet + OpenStreetMap pins.',
       icon: Lock,
     },
     {
@@ -43,7 +43,7 @@ export function ArchitectureModal({ open, onClose, health }: ArchitectureModalPr
       title: 'Stage 1 Civic Gate',
       badge: stage1Badge,
       description:
-        'Optional calibrated civic-issue pre-gate when enabled; falls back cleanly to Stage 2 if unavailable.',
+        'Optional calibrated civic-issue pre-gate via GEMINI_DECISION_MODEL (skipped unless explicitly configured; falls back cleanly to Stage 2).',
       icon: ShieldCheck,
     },
     {
