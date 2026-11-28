@@ -761,8 +761,8 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
                   type="button"
                   onClick={() =>
                     void loadSampleFieldCase({
-                      url: '/samples/non-civic-desk.jpg',
-                      filename: 'non-civic-desk.jpg',
+                      url: '/samples/non-civic-fan.jpg',
+                      filename: 'non-civic-fan.jpg',
                       note: 'Testing Stage 1 non-civic filter',
                       lat: 12.9716,
                       lng: 77.5946,

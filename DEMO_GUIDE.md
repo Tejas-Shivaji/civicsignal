@@ -44,7 +44,7 @@
 
 1. **Known-Good Bundled Sample Assets:**
    - Use `frontend/public/samples/pothole-before.jpg` (or `Road Pothole` button) with Kannada note: `ರಸ್ತೆಯಲ್ಲಿ ದೊಡ್ಡ ಗುಂಡಿ ಇದೆ, ವಾಹನಗಳಿಗೆ ತೊಂದರೆಯಾಗುತ್ತಿದೆ`.
-   - Use `Non-Civic Filter` (`frontend/public/samples/non-civic-desk.jpg`) to demonstrate Stage 1 non-civic rejection.
+   - Use `Non-Civic Filter` (`frontend/public/samples/non-civic-fan.jpg`) to demonstrate Stage 1 non-civic rejection.
    - Use `Load Field Verification Photo` (`frontend/public/samples/pothole-after-fixed.jpg`) in **Officer Triage** for Before-vs-After verification.
 2. **If Live Gemini Quota or Network Stalls:**
    - **Never fake a live Gemini call.** State honestly that the live Gemini API is rate-limited/unreachable, and walk through the **Public Feed & Map**, **Accountability Dashboard** (18 pre-seeded Bengaluru records), **Architecture** modal, and **pytest** offline test suite (`19 passed`) which verifies all guards, EXIF stripping, fallback chain, and duplicate detection.
