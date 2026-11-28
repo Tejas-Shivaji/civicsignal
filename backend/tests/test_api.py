@@ -940,3 +940,65 @@ def test_duplicate_linking_across_all_six_categories(
         assert second_ticket["duplicate_flag"] is True
         assert second_ticket["possible_duplicate_of"] == first_id
         assert first_id in second_ticket["possible_duplicate_ids"]
+
+
+def test_local_storage_backfills_unlinked_duplicate_on_init(tmp_path: Path) -> None:
+    import json
+
+    data_dir = tmp_path / "backfill_data"
+    store = LocalStorage(data_dir=data_dir)
+    t1_time = datetime(2026, 11, 27, 10, 0, 0, tzinfo=timezone.utc).isoformat()
+    t2_time = datetime(2026, 11, 27, 10, 15, 0, tzinfo=timezone.utc).isoformat()
+
+    raw = store._read_store()
+    raw["tickets"]["CS-2026-000009"] = {
+        "ticket_id": "CS-2026-000009",
+        "category": "WATER_LEAK",
+        "severity": "HIGH",
+        "department": "BWSSB Water Supply",
+        "summary_en": "First pipe leak",
+        "detected_language": "en",
+        "review_status": "OK",
+        "confidence": 0.9,
+        "status": "SUBMITTED",
+        "ward": "Unassigned",
+        "is_sample": False,
+        "lat": 12.9716,
+        "lng": 77.5946,
+        "location_source": "MAP_PIN",
+        "readable_address": "1st Main, Bengaluru",
+        "citizen_text": None,
+        "photo_url": "/complaints/CS-2026-000009/photo",
+        "duplicate_flag": False,
+        "possible_duplicate_of": None,
+        "possible_duplicate_ids": [],
+        "created_at": t1_time,
+        "updated_at": t1_time,
+        "resolved_at": None,
+    }
+    raw["tickets"]["CS-2026-000010"] = {
+        **raw["tickets"]["CS-2026-000009"],
+        "ticket_id": "CS-2026-000010",
+        "summary_en": "Second nearby pipe leak",
+        "lat": 12.9717,
+        "lng": 77.5947,
+        "photo_url": "/complaints/CS-2026-000010/photo",
+        "created_at": t2_time,
+        "updated_at": t2_time,
+    }
+    store._write_store(raw)
+
+    # Re-initializing triggers idempotent backfill without altering first record
+    reloaded = LocalStorage(data_dir=data_dir)
+    first = reloaded.get_ticket("CS-2026-000009")
+    second = reloaded.get_ticket("CS-2026-000010")
+    assert first is not None and first["possible_duplicate_of"] is None
+    assert second is not None and second["possible_duplicate_of"] == "CS-2026-000009"
+    assert second["duplicate_flag"] is True
+    assert "CS-2026-000009" in second["possible_duplicate_ids"]
+
+    # Second reload preserves identical persisted JSON
+    persisted_before = json.loads((data_dir / "store.json").read_text(encoding="utf-8"))
+    LocalStorage(data_dir=data_dir)
+    persisted_after = json.loads((data_dir / "store.json").read_text(encoding="utf-8"))
+    assert persisted_before == persisted_after

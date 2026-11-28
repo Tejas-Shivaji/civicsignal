@@ -224,12 +224,48 @@ class LocalStorage(StorageBackend):
         with self._lock:
             store = self._read_store()
             tickets = store.setdefault("tickets", {})
+            changed = False
             if not any(t.get("is_sample") for t in tickets.values()):
                 for seed in get_seed_tickets():
                     tickets[seed["ticket_id"]] = seed
                 store.setdefault("sessions", {})
                 store.setdefault("seq", 0)
+                changed = True
+            if self._backfill_duplicate_links(tickets):
+                changed = True
+            if changed:
                 self._write_store(store)
+
+    @staticmethod
+    def _backfill_duplicate_links(tickets: dict[str, dict[str, Any]]) -> bool:
+        """Idempotently populate possible_duplicate_of for unlinked live records."""
+        ordered = sorted(
+            tickets.values(),
+            key=lambda item: (item.get("created_at", ""), item.get("ticket_id", "")),
+        )
+        prior_non_resolved: list[dict[str, Any]] = []
+        changed = False
+        for t in ordered:
+            if not t.get("is_sample") and not t.get("possible_duplicate_of"):
+                existing_ids = t.get("possible_duplicate_ids") or []
+                created_dt = _parse_iso(t["created_at"])
+                matches = _match_duplicate_records(
+                    prior_non_resolved,
+                    str(t.get("category", "")),
+                    float(t["lat"]),
+                    float(t["lng"]),
+                    now=created_dt,
+                )
+                target_id = matches[0]["ticket_id"] if matches else (existing_ids[0] if existing_ids else None)
+                if target_id:
+                    t["possible_duplicate_of"] = target_id
+                    t["duplicate_flag"] = True
+                    if not existing_ids and matches:
+                        t["possible_duplicate_ids"] = [m["ticket_id"] for m in matches]
+                    changed = True
+            if t.get("status") in _NON_RESOLVED_STATUSES:
+                prior_non_resolved.append(t)
+        return changed
 
     def create_session(
         self,
