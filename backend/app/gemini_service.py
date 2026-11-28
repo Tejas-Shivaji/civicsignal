@@ -100,23 +100,16 @@ def validate_and_strip_image(
         raise ImageValidationError("Image exceeds 8MB limit.")
 
     try:
-        with Image.open(BytesIO(image_bytes)) as img:
-            img_format = (img.format or "").upper()
+        with Image.open(BytesIO(image_bytes)) as probe:
+            img_format = (probe.format or "").upper()
             if img_format not in ALLOWED_FORMATS:
                 raise ImageValidationError(
                     f"Unsupported image format '{img_format or 'unknown'}'. Allowed: JPEG, PNG, WebP."
                 )
-            expected_mime, ext = ALLOWED_FORMATS[img_format]
-            if declared_content_type:
-                clean_declared = declared_content_type.split(";", 1)[0].strip().lower()
-                if clean_declared and clean_declared != "application/octet-stream":
-                    if clean_declared == "image/jpg":
-                        clean_declared = "image/jpeg"
-                    if clean_declared != expected_mime:
-                        raise ImageValidationError(
-                            f"MIME mismatch: declared '{clean_declared}' but image content is '{expected_mime}'."
-                        )
+            probe.verify()
 
+        expected_mime, ext = ALLOWED_FORMATS[img_format]
+        with Image.open(BytesIO(image_bytes)) as img:
             img.load()
             width, height = img.size
             if width > MAX_IMAGE_DIMENSION or height > MAX_IMAGE_DIMENSION:
@@ -137,7 +130,7 @@ def validate_and_strip_image(
             return out_buf.getvalue(), expected_mime, ext
     except ImageValidationError:
         raise
-    except (UnidentifiedImageError, OSError) as exc:
+    except Exception as exc:
         raise ImageValidationError("Invalid or corrupted image file.") from exc
 
 

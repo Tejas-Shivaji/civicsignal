@@ -511,15 +511,26 @@ def test_image_validation_resize_corrupt_mime_and_oversized(client: TestClient) 
     with pytest.raises(ImageValidationError):
         validate_and_strip_image(b"not-a-real-image")
 
-    # Unsupported format (GIF) rejected
+    # Unsupported format (GIF) or text disguised as image/png rejected (400)
     gif_buf = BytesIO()
     Image.new("RGB", (50, 50)).save(gif_buf, format="GIF")
     with pytest.raises(ImageValidationError):
-        validate_and_strip_image(gif_buf.getvalue())
+        validate_and_strip_image(gif_buf.getvalue(), declared_content_type="image/png")
 
-    # MIME mismatch rejected
-    with pytest.raises(ImageValidationError, match="MIME mismatch"):
-        validate_and_strip_image(buf.getvalue(), declared_content_type="image/png")
+    resp_bad_png = client.post(
+        "/analyze",
+        files={"photo": ("fake.png", b"not-an-image-payload", "image/png")},
+    )
+    assert resp_bad_png.status_code == 400
+
+    # Genuine JPEG with mismatched .png / image/png declaration is normalized to image/jpeg
+    norm_bytes, norm_mime, norm_ext = validate_and_strip_image(
+        buf.getvalue(), declared_content_type="image/png"
+    )
+    assert norm_mime == "image/jpeg"
+    assert norm_ext == "jpg"
+    with Image.open(BytesIO(norm_bytes)) as norm_img:
+        assert norm_img.format == "JPEG"
 
     # Oversized (>8MB) upload returns 413 from /analyze streaming guard
     too_big = b"\xff\xd8\xff" + (b"\x00" * (8 * 1024 * 1024 + 10))
