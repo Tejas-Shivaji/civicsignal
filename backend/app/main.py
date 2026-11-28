@@ -98,7 +98,11 @@ def set_storage_for_testing(storage: Optional[StorageBackend]) -> None:
 
 app = FastAPI(title="CivicSignal API", version="1.0.0")
 
-_allowed_origins_raw = os.getenv("ALLOWED_ORIGINS", "http://localhost:5173")
+_allowed_origins_raw = (
+    os.getenv("CORS_ORIGINS")
+    or os.getenv("ALLOWED_ORIGINS")
+    or "http://localhost:5173"
+)
 _allowed_origins = [origin.strip() for origin in _allowed_origins_raw.split(",") if origin.strip()]
 
 app.add_middleware(
