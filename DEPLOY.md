@@ -84,7 +84,8 @@ gcloud storage buckets add-iam-policy-binding gs://<YOUR_BUCKET> \
 
 ### Option A: Zero-Setup Single-Container Demo Mode (`STORAGE_BACKEND=local`)
 
-> **Ephemeral Storage Note:** When `STORAGE_BACKEND=local`, uploaded photos and `store.json` live on the container's ephemeral filesystem and reset on instance restart or scale-to-zero. Use Option B for persistent storage.
+> **Ephemeral Storage Note:** When `STORAGE_BACKEND=local`, uploaded photos and `store.json` live on the container's ephemeral filesystem and reset on instance restart or scale-to-zero. Use Option B for persistent storage.  
+> **Comma Escaping:** `GEMINI_FALLBACK_MODELS` contains commas, so use `^@^` as the `gcloud` `--set-env-vars` delimiter.
 
 ```bash
 gcloud run deploy civicsignal \
@@ -92,10 +93,12 @@ gcloud run deploy civicsignal \
   --region asia-south1 \
   --allow-unauthenticated \
   --port 8080 \
-  --set-env-vars "GEMINI_API_KEY=<YOUR_KEY>,GEMINI_MODEL=gemini-4-hydrogen,GEMINI_FALLBACK_MODELS=gemini-3.5-flash-lite,gemini-4-neon,gemini-4-argon,STORAGE_BACKEND=local,DEMO_TOKEN=<16_PLUS_CHAR_RANDOM_TOKEN>"
+  --set-env-vars "^@^GEMINI_API_KEY=<YOUR_KEY>@GEMINI_MODEL=gemini-4-hydrogen@GEMINI_FALLBACK_MODELS=gemini-3.5-flash-lite,gemini-4-neon,gemini-4-argon@STORAGE_BACKEND=local@DEMO_TOKEN=<16_PLUS_CHAR_RANDOM_TOKEN>"
 ```
 
-### Option B: Full Firestore + Private GCS Production Mode (`STORAGE_BACKEND=firestore`)
+### Option B: Full Firestore + Private GCS Production Mode (`STORAGE_BACKEND=firestore` + Secret Manager)
+
+**Recommended Production Pattern:** Store `GEMINI_API_KEY` and `DEMO_TOKEN` in Google Secret Manager and mount them via `--set-secrets` rather than passing secrets in plain env flags:
 
 ```bash
 gcloud run deploy civicsignal \
@@ -104,7 +107,8 @@ gcloud run deploy civicsignal \
   --allow-unauthenticated \
   --port 8080 \
   --service-account="civicsignal-runner@<YOUR_PROJECT_ID>.iam.gserviceaccount.com" \
-  --set-env-vars "GEMINI_API_KEY=<YOUR_KEY>,GEMINI_MODEL=gemini-4-hydrogen,GEMINI_FALLBACK_MODELS=gemini-3.5-flash-lite,gemini-4-neon,gemini-4-argon,STORAGE_BACKEND=firestore,GCP_PROJECT_ID=<YOUR_PROJECT_ID>,GCS_BUCKET_NAME=<YOUR_BUCKET>,DEMO_TOKEN=<16_PLUS_CHAR_RANDOM_TOKEN>"
+  --set-secrets="GEMINI_API_KEY=gemini-api-key:latest,DEMO_TOKEN=civicsignal-demo-token:latest" \
+  --set-env-vars "^@^GEMINI_MODEL=gemini-4-hydrogen@GEMINI_FALLBACK_MODELS=gemini-3.5-flash-lite,gemini-4-neon,gemini-4-argon@STORAGE_BACKEND=firestore@GCP_PROJECT_ID=<YOUR_PROJECT_ID>@GCS_BUCKET_NAME=<YOUR_BUCKET>"
 ```
 
 ### Option C: Split Cloud Run Backend + External Frontend Hosting (e.g. Firebase Hosting)
