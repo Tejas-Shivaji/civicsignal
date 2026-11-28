@@ -72,6 +72,12 @@ const CATEGORY_SAMPLE_NOTES: Record<string, Record<SampleLang, string>> = {
     ta: 'வடிகால் அடைப்பால் சாலையில் கழிவுநீர் தேங்கியுள்ளது',
     en: 'Blocked stormwater drain causing sewage/waterlogging on the road',
   },
+  OTHER_CIVIC: {
+    kn: 'ಮರದ ಕೊಂಬೆ ಮತ್ತು ಒಡೆದ ಕಾಂಕ್ರೀಟ್ ಪಾದಚಾರಿ ಮಾರ್ಗವನ್ನು ತಡೆದಿದೆ',
+    hi: 'टूटी हुई कंक्रीट स्लैब और गिरी हुई पेड़ की टहनी फुटपाथ को रोक रही है',
+    ta: 'விழுந்த மரக்கிளை மற்றும் உடைந்த கான்கிரீட் நடைபாதையை மறித்துள்ளது',
+    en: 'Fallen tree branch and broken concrete slab blocking pedestrian footpath',
+  },
   DEFAULT: {
     kn: 'ಸಾರ್ವಜನಿಕ ಸ್ಥಳದಲ್ಲಿ ನಾಗರಿಕ ಸಮಸ್ಯೆ ಕಂಡುಬಂದಿದೆ, ದಯವಿಟ್ಟು ಪರಿಶೀಲಿಸಿ',
     hi: 'सार्वजनिक स्थान पर नागरिक समस्या है, कृपया शीघ्र जांच करें',
@@ -678,6 +684,78 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
                   className="rounded-full border border-[#bccac0] bg-white px-2.5 py-1 text-xs font-semibold text-[#0d1c2e] transition hover:border-[#006948] hover:bg-[#85f8c4]/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-emerald-500/60"
                 >
                   Waste Overflow
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void loadSampleFieldCase({
+                      url: '/samples/water-leak.jpg',
+                      filename: 'water-leak.jpg',
+                      note: 'Burst BWSSB water pipe flooding pavement near Koramangala 5th Block',
+                      category: 'WATER_LEAK',
+                      lat: 12.9341,
+                      lng: 77.6198,
+                      address: '1st Cross, Koramangala 5th Block, Bengaluru',
+                      sampleLabel: 'Sample preset location — Koramangala, Bengaluru',
+                    })
+                  }
+                  className="rounded-full border border-[#bccac0] bg-white px-2.5 py-1 text-xs font-semibold text-[#0d1c2e] transition hover:border-[#006948] hover:bg-[#85f8c4]/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-emerald-500/60"
+                >
+                  Water Leak
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void loadSampleFieldCase({
+                      url: '/samples/streetlight-outage.jpg',
+                      filename: 'streetlight-outage.jpg',
+                      note: 'Broken streetlight pole leaving pedestrian stretch dark along Margosa Road',
+                      category: 'STREETLIGHT',
+                      lat: 13.0031,
+                      lng: 77.5643,
+                      address: 'Margosa Road 8th Cross, Malleshwaram, Bengaluru',
+                      sampleLabel: 'Sample preset location — Malleshwaram, Bengaluru',
+                    })
+                  }
+                  className="rounded-full border border-[#bccac0] bg-white px-2.5 py-1 text-xs font-semibold text-[#0d1c2e] transition hover:border-[#006948] hover:bg-[#85f8c4]/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-emerald-500/60"
+                >
+                  Streetlight
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void loadSampleFieldCase({
+                      url: '/samples/drainage-waterlogging.jpg',
+                      filename: 'drainage-waterlogging.jpg',
+                      note: 'Clogged stormwater drain overflowing onto Outer Ring Road service lane',
+                      category: 'DRAINAGE',
+                      lat: 12.926,
+                      lng: 77.6762,
+                      address: 'ORR Service Lane, Bellandur, Bengaluru',
+                      sampleLabel: 'Sample preset location — Bellandur, Bengaluru',
+                    })
+                  }
+                  className="rounded-full border border-[#bccac0] bg-white px-2.5 py-1 text-xs font-semibold text-[#0d1c2e] transition hover:border-[#006948] hover:bg-[#85f8c4]/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-emerald-500/60"
+                >
+                  Drainage
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    void loadSampleFieldCase({
+                      url: '/samples/other-hazard.jpg',
+                      filename: 'other-hazard.jpg',
+                      note: 'Fallen tree branch and broken concrete slab blocking footpath near Varthur Kodi',
+                      category: 'OTHER_CIVIC',
+                      lat: 12.9645,
+                      lng: 77.7528,
+                      address: 'Varthur Kodi Circle, Whitefield, Bengaluru',
+                      sampleLabel: 'Sample preset location — Whitefield, Bengaluru',
+                    })
+                  }
+                  className="rounded-full border border-[#bccac0] bg-white px-2.5 py-1 text-xs font-semibold text-[#0d1c2e] transition hover:border-[#006948] hover:bg-[#85f8c4]/30 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-emerald-500/60"
+                >
+                  Other Hazard
                 </button>
                 <button
                   type="button"
