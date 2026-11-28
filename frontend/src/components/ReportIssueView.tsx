@@ -357,6 +357,7 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
       if (categoryHint) formData.append('category_hint', categoryHint);
       formData.append('lat', String(lat));
       formData.append('lng', String(lng));
+      if (readableAddress.trim()) formData.append('readable_address', readableAddress.trim());
 
       const res = await analyzeEvidence(formData);
       setAnalysisResult(res);

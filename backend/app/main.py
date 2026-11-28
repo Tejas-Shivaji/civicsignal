@@ -193,6 +193,8 @@ async def analyze_endpoint(
     category_hint: Optional[str] = Form(default=None),
     lat: Optional[float] = Form(default=None, ge=-90.0, le=90.0),
     lng: Optional[float] = Form(default=None, ge=-180.0, le=180.0),
+    readable_address: Optional[str] = Form(default=None),
+    location_label: Optional[str] = Form(default=None),
     storage: StorageBackend = Depends(get_storage_dep),
 ) -> AnalyzeResponse:
     client_ip = request.client.host if request.client else "unknown"
@@ -201,6 +203,7 @@ async def analyze_endpoint(
 
     clean_citizen_text = citizen_text.strip() if citizen_text and citizen_text.strip() else None
     clean_category_hint = category_hint.strip() if category_hint and category_hint.strip() else None
+    clean_location_label = (location_label or readable_address or "").strip() or None
 
     raw_bytes = await _read_upload_limited(photo, MAX_IMAGE_BYTES, "Image")
     raw_audio = await _read_upload_limited(audio, MAX_AUDIO_BYTES, "Audio") if audio is not None else None
@@ -228,7 +231,9 @@ async def analyze_endpoint(
     duplicates_preview: list[DuplicatePreview] = []
     spatial_checked = lat is not None and lng is not None and analysis.can_submit
     if spatial_checked:
-        dups = storage.find_duplicates(analysis.category.value, lat, lng)
+        dups = storage.find_duplicates(
+            analysis.category.value, lat, lng, location_label=clean_location_label
+        )
         duplicates_preview = [DuplicatePreview(**d) for d in dups]
     possible_duplicate_of = duplicates_preview[0].ticket_id if duplicates_preview else None
 
@@ -304,7 +309,12 @@ def create_complaint(
         )
 
     try:
-        dups = storage.find_duplicates(analysis.category.value, payload.lat, payload.lng)
+        dups = storage.find_duplicates(
+            analysis.category.value,
+            payload.lat,
+            payload.lng,
+            location_label=payload.readable_address,
+        )
         possible_ids = [d["ticket_id"] for d in dups]
         possible_duplicate_of = possible_ids[0] if possible_ids else None
         now_iso = datetime.now(timezone.utc).isoformat()

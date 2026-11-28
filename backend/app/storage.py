@@ -4,6 +4,7 @@ import base64
 import json
 import math
 import os
+import re
 import threading
 import uuid
 from abc import ABC, abstractmethod
@@ -14,7 +15,7 @@ from typing import Any, Optional
 from app.seed_data import get_seed_tickets
 
 SESSION_TTL_SECONDS = 30 * 60
-DUPLICATE_RADIUS_METERS = 100.0
+DUPLICATE_RADIUS_METERS = 150.0
 DUPLICATE_WINDOW_DAYS = 7
 
 
@@ -49,16 +50,27 @@ def _normalize_category(category: str) -> str:
     return norm
 
 
+def _normalize_location_label(ticket_or_label: Any) -> str:
+    if isinstance(ticket_or_label, dict):
+        raw = ticket_or_label.get("location_label") or ticket_or_label.get("readable_address") or ""
+    else:
+        raw = str(ticket_or_label or "")
+    collapsed = " ".join(raw.strip().lower().split())
+    return re.sub(r"\s*,\s*", ",", collapsed)
+
+
 def _match_duplicate_records(
     tickets: Any,
     category: str,
     lat: float,
     lng: float,
     now: Optional[datetime] = None,
+    location_label: Optional[str] = None,
 ) -> list[dict[str, Any]]:
     ref_time = now or _utc_now()
     cutoff = ref_time - timedelta(days=DUPLICATE_WINDOW_DAYS)
     target_cat = _normalize_category(category)
+    target_label = _normalize_location_label(location_label)
     scored: list[tuple[bool, str, float, dict[str, Any]]] = []
     for t in tickets:
         if not t:
@@ -71,7 +83,8 @@ def _match_duplicate_records(
         if created_dt < cutoff:
             continue
         dist = haversine_meters(lat, lng, float(t["lat"]), float(t["lng"]))
-        if dist <= DUPLICATE_RADIUS_METERS:
+        same_label = bool(target_label) and _normalize_location_label(t) == target_label
+        if dist <= DUPLICATE_RADIUS_METERS or same_label:
             entry = {
                 "ticket_id": t["ticket_id"],
                 "category": t["category"],
@@ -124,6 +137,7 @@ class StorageBackend(ABC):
         lat: float,
         lng: float,
         now: Optional[datetime] = None,
+        location_label: Optional[str] = None,
     ) -> list[dict[str, Any]]:
         pass
 
@@ -133,8 +147,9 @@ class StorageBackend(ABC):
         lat: float,
         lng: float,
         now: Optional[datetime] = None,
+        location_label: Optional[str] = None,
     ) -> Optional[dict[str, Any]]:
-        matches = self.find_duplicates(category, lat, lng, now=now)
+        matches = self.find_duplicates(category, lat, lng, now=now, location_label=location_label)
         return matches[0] if matches else None
 
     @abstractmethod
@@ -255,6 +270,7 @@ class LocalStorage(StorageBackend):
                     float(t["lat"]),
                     float(t["lng"]),
                     now=created_dt,
+                    location_label=t.get("location_label") or t.get("readable_address"),
                 )
                 target_id = matches[0]["ticket_id"] if matches else (existing_ids[0] if existing_ids else None)
                 if target_id:
@@ -324,11 +340,14 @@ class LocalStorage(StorageBackend):
         lat: float,
         lng: float,
         now: Optional[datetime] = None,
+        location_label: Optional[str] = None,
     ) -> list[dict[str, Any]]:
         with self._lock:
             store = self._read_store()
             tickets = list(store.get("tickets", {}).values())
-        return _match_duplicate_records(tickets, category, lat, lng, now=now)
+        return _match_duplicate_records(
+            tickets, category, lat, lng, now=now, location_label=location_label
+        )
 
     def create_ticket(self, ticket_data: dict[str, Any], photo_bytes: bytes, ext: str) -> dict[str, Any]:
         with self._lock:
@@ -373,7 +392,11 @@ class LocalStorage(StorageBackend):
     ) -> tuple[list[dict[str, Any]], int]:
         with self._lock:
             store = self._read_store()
-            items = list(store.get("tickets", {}).values())
+            tickets_map = store.setdefault("tickets", {})
+            if any(not t.get("is_sample") and not t.get("possible_duplicate_of") for t in tickets_map.values()):
+                if self._backfill_duplicate_links(tickets_map):
+                    self._write_store(store)
+            items = list(tickets_map.values())
 
         filtered: list[dict[str, Any]] = []
         for t in items:
@@ -558,11 +581,14 @@ class FirestoreStorage(StorageBackend):
         lat: float,
         lng: float,
         now: Optional[datetime] = None,
+        location_label: Optional[str] = None,
     ) -> list[dict[str, Any]]:
         norm_cat = _normalize_category(category)
         snaps = self._db.collection("tickets").where("category", "==", norm_cat).stream()
         tickets = [s.to_dict() or {} for s in snaps]
-        return _match_duplicate_records(tickets, norm_cat, lat, lng, now=now)
+        return _match_duplicate_records(
+            tickets, norm_cat, lat, lng, now=now, location_label=location_label
+        )
 
     def create_ticket(self, ticket_data: dict[str, Any], photo_bytes: bytes, ext: str) -> dict[str, Any]:
         ticket_id = f"CS-2026-{uuid.uuid4().hex[:6].upper()}"

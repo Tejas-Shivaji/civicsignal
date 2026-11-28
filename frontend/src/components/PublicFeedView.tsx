@@ -27,6 +27,7 @@ export function PublicFeedView({ tickets, loading, error, onRefresh }: PublicFee
   const [severityFilter, setSeverityFilter] = useState<Severity | ''>('');
   const [statusFilter, setStatusFilter] = useState<TicketStatus | ''>('');
   const [sourceFilter, setSourceFilter] = useState<'all' | 'live' | 'sample'>('all');
+  const [uniqueOnly, setUniqueOnly] = useState(false);
   const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);
   const [detailError, setDetailError] = useState<string | null>(null);
 
@@ -51,9 +52,13 @@ export function PublicFeedView({ tickets, loading, error, onRefresh }: PublicFee
       if (statusFilter && t.status !== statusFilter) return false;
       if (sourceFilter === 'live' && t.is_sample) return false;
       if (sourceFilter === 'sample' && !t.is_sample) return false;
+      const isDup = Boolean(
+        t.possible_duplicate_of || (t.duplicate_flag && t.possible_duplicate_ids.length > 0),
+      );
+      if (uniqueOnly && isDup) return false;
       return true;
     });
-  }, [tickets, categoryFilter, severityFilter, statusFilter, sourceFilter]);
+  }, [tickets, categoryFilter, severityFilter, statusFilter, sourceFilter, uniqueOnly]);
 
   return (
     <div className="space-y-4">
@@ -182,6 +187,18 @@ export function PublicFeedView({ tickets, loading, error, onRefresh }: PublicFee
             <option value="UNDER_REVIEW">UNDER REVIEW</option>
             <option value="RESOLVED">RESOLVED</option>
           </select>
+
+          <button
+            type="button"
+            onClick={() => setUniqueOnly((prev) => !prev)}
+            className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
+              uniqueOnly
+                ? 'border-[#006948] bg-[#85f8c4]/55 text-[#002114] dark:border-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300'
+                : 'border-[#bccac0] bg-white text-[#3c475a] hover:bg-[#eff4ff] dark:border-slate-700 dark:bg-slate-950 dark:text-slate-300 dark:hover:bg-slate-800'
+            }`}
+          >
+            {uniqueOnly ? 'Unique Only' : 'Show Duplicates'}
+          </button>
         </div>
       </div>
 
@@ -232,6 +249,7 @@ export function PublicFeedView({ tickets, loading, error, onRefresh }: PublicFee
                       setSeverityFilter('');
                       setStatusFilter('');
                       setSourceFilter('all');
+                      setUniqueOnly(false);
                     }}
                     className="rounded-xl border border-[#bccac0] bg-[#eff4ff] px-3 py-1 text-xs font-semibold text-[#0d1c2e] hover:bg-[#dce9ff] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
                   >

@@ -771,15 +771,15 @@ def test_duplicate_detection_boundaries_and_sample_isolation(tmp_path: Path) -> 
     # Sample records must NOT appear in real duplicate detection
     assert store.find_duplicates("POTHOLE", base_lat, base_lng, now=now) == []
 
-    # 1 degree latitude ~ 111,195 m -> 1m ~ 0.000008993 deg
-    lat_99m = base_lat + (99.0 / 111_195.0)
-    lat_100m = base_lat + (99.9 / 111_195.0)
-    lat_101m = base_lat + (101.5 / 111_195.0)
-    assert haversine_meters(base_lat, base_lng, lat_99m, base_lng) < 100.0
-    assert haversine_meters(base_lat, base_lng, lat_100m, base_lng) <= 100.0
-    assert haversine_meters(base_lat, base_lng, lat_101m, base_lng) > 100.0
+    # 1 degree latitude ~ 111,195 m -> test 149m / 150m / 151m radius boundaries
+    lat_149m = base_lat + (149.0 / 111_195.0)
+    lat_150m = base_lat + (149.9 / 111_195.0)
+    lat_151m = base_lat + (152.0 / 111_195.0)
+    assert haversine_meters(base_lat, base_lng, lat_149m, base_lng) < 150.0
+    assert haversine_meters(base_lat, base_lng, lat_150m, base_lng) <= 150.0
+    assert haversine_meters(base_lat, base_lng, lat_151m, base_lng) > 150.0
 
-    def _add(lat_v: float, created_at: datetime) -> str:
+    def _add(lat_v: float, created_at: datetime, addr: str) -> str:
         t = store.create_ticket(
             {
                 "category": "POTHOLE",
@@ -795,7 +795,7 @@ def test_duplicate_detection_boundaries_and_sample_isolation(tmp_path: Path) -> 
                 "lat": lat_v,
                 "lng": base_lng,
                 "location_source": "GPS",
-                "readable_address": "Test",
+                "readable_address": addr,
                 "citizen_text": None,
                 "duplicate_flag": False,
                 "possible_duplicate_ids": [],
@@ -808,16 +808,21 @@ def test_duplicate_detection_boundaries_and_sample_isolation(tmp_path: Path) -> 
         )
         return t["ticket_id"]
 
-    id_99 = _add(lat_99m, now - timedelta(days=6, hours=23))
-    id_100 = _add(lat_100m, now)
-    id_101 = _add(lat_101m, now)
-    id_old = _add(base_lat, now - timedelta(days=7, hours=1))
+    id_149 = _add(lat_149m, now - timedelta(days=6, hours=23), "Distinct Rd A")
+    id_150 = _add(lat_150m, now, "Distinct Rd B")
+    id_151 = _add(lat_151m, now, "Distinct Rd C")
+    id_old = _add(base_lat, now - timedelta(days=7, hours=1), "Distinct Rd D")
+    # >285m away but identical normalized location_label links as duplicate
+    id_same_label = _add(base_lat + (285.0 / 111_195.0), now, "Seegehalli, Bangalore")
 
-    matches = store.find_duplicates("POTHOLE", base_lat, base_lng, now=now)
+    matches = store.find_duplicates(
+        "POTHOLE", base_lat, base_lng, now=now, location_label="Seegehalli,Bangalore"
+    )
     matched_ids = {m["ticket_id"] for m in matches}
-    assert id_99 in matched_ids
-    assert id_100 in matched_ids
-    assert id_101 not in matched_ids
+    assert id_149 in matched_ids
+    assert id_150 in matched_ids
+    assert id_same_label in matched_ids
+    assert id_151 not in matched_ids
     assert id_old not in matched_ids
 
 
