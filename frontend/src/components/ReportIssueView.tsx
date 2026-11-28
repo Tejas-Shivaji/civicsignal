@@ -32,12 +32,53 @@ import {
 import { SampleBadge, SeverityBadge } from './Badges';
 import { LeafletMap } from './LeafletMap';
 
-const MULTILINGUAL_SAMPLES = [
-  { label: 'Kannada', text: 'ರಸ್ತೆಯಲ್ಲಿ ದೊಡ್ಡ ಗುಂಡಿ ಇದೆ, ವಾಹನಗಳಿಗೆ ತೊಂದರೆಯಾಗುತ್ತಿದೆ' },
-  { label: 'Hindi', text: 'सड़क पर बड़ा गड्ढा है और पानी भर गया है' },
-  { label: 'Tamil', text: 'சாலையில் பெரிய பள்ளம் உள்ளது, உடனே சரி செய்யவும்' },
-  { label: 'English', text: 'Deep pothole near main junction causing traffic slowdown' },
+type SampleLang = 'kn' | 'hi' | 'ta' | 'en';
+
+const SAMPLE_LANGUAGES: { code: SampleLang; label: string }[] = [
+  { code: 'kn', label: 'Kannada' },
+  { code: 'hi', label: 'Hindi' },
+  { code: 'ta', label: 'Tamil' },
+  { code: 'en', label: 'English' },
 ];
+
+const CATEGORY_SAMPLE_NOTES: Record<string, Record<SampleLang, string>> = {
+  POTHOLE: {
+    kn: 'ರಸ್ತೆಯಲ್ಲಿ ದೊಡ್ಡ ಗುಂಡಿ ಇದೆ, ವಾಹನಗಳಿಗೆ ತೊಂದರೆಯಾಗುತ್ತಿದೆ',
+    hi: 'सड़क पर बड़ा गड्ढा है और पानी भर गया है',
+    ta: 'சாலையில் பெரிய பள்ளம் உள்ளது, உடனே சரி செய்யவும்',
+    en: 'Deep pothole near main junction causing traffic slowdown',
+  },
+  GARBAGE: {
+    kn: 'ರಸ್ತೆ ಬದಿಯಲ್ಲಿ ಕಸದ ರಾಶಿ ತುಂಬಿ ದುರ್ವಾಸನೆ ಬರುತ್ತಿದೆ',
+    hi: 'सड़क किनारे कचरे का ढेर जमा है और बदबू आ रही है',
+    ta: 'சாலையோரம் குப்பை குவிந்து சுகாதாரக் கேடு ஏற்பட்டுள்ளது',
+    en: 'Overflowing roadside garbage pile needing urgent clearance',
+  },
+  WATER_LEAK: {
+    kn: 'ಕುಡಿಯುವ ನೀರಿನ ಪೈಪ್ ಒಡೆದು ರಸ್ತೆಗೆ ನೀರು ಹರಿಯುತ್ತಿದೆ',
+    hi: 'पानी की पाइपलाइन फट गई है और सड़क पर पानी बह रहा है',
+    ta: 'குடிநீர் குழாய் உடைந்து சாலையில் தண்ணீர் வீணாகிறது',
+    en: 'Burst water pipe leaking clean water onto the street',
+  },
+  STREETLIGHT: {
+    kn: 'ಬೀದಿ ದೀಪಗಳು ಕಾರ್ಯನಿರ್ವಹಿಸುತ್ತಿಲ್ಲ, ರಾತ್ರಿ ಕತ್ತಲೆಯಾಗಿದೆ',
+    hi: 'स्ट्रीट लाइट खराब है और रात में सड़क पर अंधेरा रहता है',
+    ta: 'தெருவிளக்கு எரியாததால் இரவில் சாலையில் இருட்டாக உள்ளது',
+    en: 'Broken streetlights leaving the pedestrian stretch dark at night',
+  },
+  DRAINAGE: {
+    kn: 'ಚರಂಡಿ ಕಟ್ಟಿಕೊಂಡು ರಸ್ತೆಯಲ್ಲಿ ಕೊಳಚೆ ನೀರು ನಿಂತಿದೆ',
+    hi: 'नाली जाम होने से सड़क पर गंदा पानी भर गया है',
+    ta: 'வடிகால் அடைப்பால் சாலையில் கழிவுநீர் தேங்கியுள்ளது',
+    en: 'Blocked stormwater drain causing sewage/waterlogging on the road',
+  },
+  DEFAULT: {
+    kn: 'ಸಾರ್ವಜನಿಕ ಸ್ಥಳದಲ್ಲಿ ನಾಗರಿಕ ಸಮಸ್ಯೆ ಕಂಡುಬಂದಿದೆ, ದಯವಿಟ್ಟು ಪರಿಶೀಲಿಸಿ',
+    hi: 'सार्वजनिक स्थान पर नागरिक समस्या है, कृपया शीघ्र जांच करें',
+    ta: 'பொது இடத்தில் குடிமைப் பிரச்சனை உள்ளது, விரைந்து சரி செய்யவும்',
+    en: 'Civic infrastructure issue observed at this public location, please inspect',
+  },
+};
 
 const LANGUAGE_NAMES: Record<string, string> = {
   kn: 'Kannada',
@@ -79,6 +120,7 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [citizenText, setCitizenText] = useState('');
   const [categoryHint, setCategoryHint] = useState<string>('');
+  const [activeSampleCategory, setActiveSampleCategory] = useState<Category | ''>('');
   const [lat, setLat] = useState<number | null>(null);
   const [lng, setLng] = useState<number | null>(null);
   const [locationSource, setLocationSource] = useState<'GPS' | 'MAP_PIN' | 'SAMPLE_PRESET' | null>(
@@ -191,6 +233,7 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
     setAnalysisResult(null);
     setConfirmed(false);
     setReceipt(null);
+    setActiveSampleCategory('');
     setPhotoFile(file);
     if (file) {
       const url = URL.createObjectURL(file);
@@ -205,6 +248,7 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
     setPhotoPreview(null);
     setAnalysisResult(null);
     setConfirmed(false);
+    setActiveSampleCategory('');
     setError(null);
   };
 
@@ -212,6 +256,7 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
     url: string;
     filename: string;
     note: string;
+    category?: Category | '';
     lat?: number;
     lng?: number;
     address?: string;
@@ -229,6 +274,7 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
       setPhotoFile(file);
       setPhotoPreview(URL.createObjectURL(file));
       setCitizenText(sample.note);
+      setActiveSampleCategory(sample.category || '');
       if (sample.lat !== undefined && sample.lng !== undefined) {
         setLat(sample.lat);
         setLng(sample.lng);
@@ -604,6 +650,7 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
                       url: '/samples/pothole-before.jpg',
                       filename: 'pothole-before.jpg',
                       note: 'Deep waterlogged pothole on 100 Feet Road near Indiranagar metro causing two-wheeler skids',
+                      category: 'POTHOLE',
                       lat: 12.9784,
                       lng: 77.6408,
                       address: '100 Feet Road, Indiranagar, Bengaluru',
@@ -621,6 +668,7 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
                       url: '/samples/garbage-pile.jpg',
                       filename: 'garbage-pile.jpg',
                       note: 'ಕಸದ ರಾಶಿ ರಸ್ತೆ ಬದಿಯಲ್ಲಿ ತುಂಬಿದೆ — Overflowing roadside garbage pile near Jayanagar 4th Block',
+                      category: 'GARBAGE',
                       lat: 12.925,
                       lng: 77.5938,
                       address: '11th Main, Jayanagar 4th Block, Bengaluru',
@@ -781,11 +829,15 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
               )}
 
               <div className="mt-1.5 flex flex-wrap gap-1.5">
-                {MULTILINGUAL_SAMPLES.map((s) => (
+                {SAMPLE_LANGUAGES.map((s) => (
                   <button
-                    key={s.label}
+                    key={s.code}
                     type="button"
-                    onClick={() => setCitizenText(s.text)}
+                    onClick={() => {
+                      const key = categoryHint || activeSampleCategory || 'DEFAULT';
+                      const notes = CATEGORY_SAMPLE_NOTES[key] || CATEGORY_SAMPLE_NOTES.DEFAULT;
+                      setCitizenText(notes[s.code]);
+                    }}
                     className="rounded-full border border-[#d5e3fc] bg-[#eff4ff] px-2.5 py-1 text-xs font-medium text-[#3c475a] hover:border-[#006948]/50 hover:bg-[#dce9ff] dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
                   >
                     {s.label} sample
