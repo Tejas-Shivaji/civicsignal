@@ -1,9 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Copy, ExternalLink, FlaskConical, List, Map as MapIcon, MapPin, RefreshCw, X } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { Copy, ExternalLink, FlaskConical, List, Map as MapIcon, MapPin, RefreshCw } from 'lucide-react';
 import { getComplaint, getPhotoUrl } from '../api';
 import {
   CATEGORY_LABELS,
-  LANGUAGE_LABELS,
   type Category,
   type Severity,
   type Ticket,
@@ -11,6 +10,7 @@ import {
 } from '../types';
 import { SampleBadge, SeverityBadge, StatusBadge, VerificationBadge } from './Badges';
 import { LeafletMap } from './LeafletMap';
+import { TicketDetailsModal } from './TicketDetailsModal';
 
 interface PublicFeedViewProps {
   tickets: Ticket[];
@@ -29,18 +29,6 @@ export function PublicFeedView({ tickets, loading, error, onRefresh }: PublicFee
   const [sourceFilter, setSourceFilter] = useState<'all' | 'live' | 'sample'>('all');
   const [selectedTicket, setSelectedTicket] = useState<Ticket | null>(null);
   const [detailError, setDetailError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!selectedTicket) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setSelectedTicket(null);
-        setDetailError(null);
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [selectedTicket]);
 
   const openTicketDetails = async (ticket: Ticket) => {
     setSelectedTicket(ticket);
@@ -257,6 +245,11 @@ export function PublicFeedView({ tickets, loading, error, onRefresh }: PublicFee
               const photoSrc = getPhotoUrl(t.photo_url);
               const afterPhotoSrc = getPhotoUrl(t.after_image_url ?? null);
               const activeStep = TIMELINE_STEPS.indexOf(t.status);
+              const duplicateOf =
+                t.possible_duplicate_of ||
+                (t.duplicate_flag && t.possible_duplicate_ids.length > 0
+                  ? t.possible_duplicate_ids[0]
+                  : null);
               return (
                 <article
                   key={t.ticket_id}
@@ -282,10 +275,10 @@ export function PublicFeedView({ tickets, loading, error, onRefresh }: PublicFee
                           confidence={t.verification_confidence}
                         />
                       )}
-                      {t.duplicate_flag && (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-[#8d4b00]/30 bg-[#ffdcc3] px-2 py-0.5 text-[11px] font-semibold text-[#6e3900]">
+                      {duplicateOf && (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-[#8d4b00]/30 bg-[#ffdcc3] px-2.5 py-0.5 text-[11px] font-bold text-[#6e3900] dark:border-amber-700/60 dark:bg-amber-950/70 dark:text-amber-300">
                           <Copy className="h-3 w-3" />
-                          Possible Duplicate ({t.possible_duplicate_ids.length})
+                          Possible Duplicate of {duplicateOf}
                         </span>
                       )}
                     </div>
@@ -398,89 +391,14 @@ export function PublicFeedView({ tickets, loading, error, onRefresh }: PublicFee
         </div>
       )}
 
-      {selectedTicket && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-[#0d1c2e]/60 p-4 backdrop-blur-xs dark:bg-slate-950/80"
-          onClick={() => {
-            setSelectedTicket(null);
-            setDetailError(null);
-          }}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="ticket-detail-title"
-        >
-          <div
-            className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-[#bccac0]/70 bg-white p-5 shadow-2xl dark:border-slate-800 dark:bg-slate-900"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-start justify-between gap-3">
-              <div>
-                <h3
-                  id="ticket-detail-title"
-                  className="font-mono text-base font-extrabold text-[#0d1c2e] dark:text-white"
-                >
-                  {selectedTicket.ticket_id}
-                </h3>
-                <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                  <SampleBadge isSample={selectedTicket.is_sample} />
-                  <SeverityBadge severity={selectedTicket.severity} />
-                  <StatusBadge status={selectedTicket.status} />
-                </div>
-              </div>
-              <button
-                type="button"
-                aria-label="Close ticket details"
-                onClick={() => {
-                  setSelectedTicket(null);
-                  setDetailError(null);
-                }}
-                className="rounded-xl border border-[#bccac0]/60 p-1.5 text-[#545f73] hover:bg-[#eff4ff] dark:border-slate-700 dark:text-slate-400 dark:hover:bg-slate-800"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            {detailError && (
-              <p className="mt-3 rounded-lg border border-[#ffb77d] bg-[#ffdcc3]/60 px-3 py-2 text-xs font-medium text-[#6e3900]">
-                {detailError}
-              </p>
-            )}
-
-            <p className="mt-3 text-sm leading-relaxed text-[#3d4a42] dark:text-slate-300">
-              {selectedTicket.summary_en}
-            </p>
-
-            <dl className="mt-4 grid grid-cols-1 gap-2.5 text-xs sm:grid-cols-2">
-              <div className="rounded-xl border border-[#d5e3fc] bg-[#eff4ff]/60 p-3 dark:border-slate-800 dark:bg-slate-950/60">
-                <dt className="font-bold uppercase tracking-wider text-[#545f73] dark:text-slate-400">
-                  Suggested Department
-                </dt>
-                <dd className="mt-1 font-semibold text-[#0d1c2e] dark:text-slate-200">
-                  {selectedTicket.department}
-                </dd>
-              </div>
-              <div className="rounded-xl border border-[#d5e3fc] bg-[#eff4ff]/60 p-3 dark:border-slate-800 dark:bg-slate-950/60">
-                <dt className="font-bold uppercase tracking-wider text-[#545f73] dark:text-slate-400">
-                  Language &amp; Confidence
-                </dt>
-                <dd className="mt-1 font-semibold text-[#0d1c2e] dark:text-slate-200">
-                  {LANGUAGE_LABELS[selectedTicket.detected_language]} &bull;{' '}
-                  {Math.round(selectedTicket.confidence * 100)}%
-                </dd>
-              </div>
-              <div className="rounded-xl border border-[#d5e3fc] bg-[#eff4ff]/60 p-3 sm:col-span-2 dark:border-slate-800 dark:bg-slate-950/60">
-                <dt className="font-bold uppercase tracking-wider text-[#545f73] dark:text-slate-400">
-                  Location ({selectedTicket.location_source})
-                </dt>
-                <dd className="mt-1 font-semibold text-[#0d1c2e] dark:text-slate-200">
-                  {selectedTicket.readable_address} ({selectedTicket.lat.toFixed(5)},{' '}
-                  {selectedTicket.lng.toFixed(5)}) &bull; Ward: {selectedTicket.ward}
-                </dd>
-              </div>
-            </dl>
-          </div>
-        </div>
-      )}
+      <TicketDetailsModal
+        ticket={selectedTicket}
+        error={detailError}
+        onClose={() => {
+          setSelectedTicket(null);
+          setDetailError(null);
+        }}
+      />
     </div>
   );
 }

@@ -876,3 +876,67 @@ def test_demo_token_rejects_short_default_and_unrelated_verdict(
     assert r_unrel.json()["verification_verdict"] == "UNRELATED_PHOTO"
     assert r_unrel.json()["status"] == "SUBMITTED"
     assert r_unrel.json()["resolved_at"] is None
+
+
+@pytest.mark.parametrize(
+    "category",
+    [
+        Category.POTHOLE,
+        Category.GARBAGE,
+        Category.WATER_LEAK,
+        Category.STREETLIGHT,
+        Category.DRAINAGE,
+        Category.OTHER_CIVIC,
+    ],
+)
+def test_duplicate_linking_across_all_six_categories(
+    client: TestClient, category: Category
+) -> None:
+    rate_limiter.reset()
+    img_bytes = _make_jpeg_with_exif()
+    ok = apply_guards(_make_analysis_output(category=category, confidence=0.9))
+
+    with patch("app.main.analyze_civic_issue", return_value=(ok, img_bytes, "image/jpeg", "jpg")):
+        ana1 = client.post(
+            "/analyze",
+            data={"lat": "12.9716", "lng": "77.5946"},
+            files={"photo": ("p1.jpg", img_bytes, "image/jpeg")},
+        ).json()
+        assert ana1["possible_duplicate_of"] is None
+
+        first_ticket = client.post(
+            "/complaints",
+            json={
+                "session_id": ana1["session_id"],
+                "confirmed": True,
+                "lat": 12.9716,
+                "lng": 77.5946,
+                "location_source": "MAP_PIN",
+                "readable_address": f"{category.value} Rd 1, Bengaluru",
+            },
+        ).json()
+        first_id = first_ticket["ticket_id"]
+
+        ana2 = client.post(
+            "/analyze",
+            data={"lat": "12.9717", "lng": "77.5947"},
+            files={"photo": ("p2.jpg", img_bytes, "image/jpeg")},
+        ).json()
+        assert ana2["possible_duplicate_of"] == first_id
+        assert len(ana2["nearby_duplicates"]) >= 1
+        assert ana2["nearby_duplicates"][0]["ticket_id"] == first_id
+
+        second_ticket = client.post(
+            "/complaints",
+            json={
+                "session_id": ana2["session_id"],
+                "confirmed": True,
+                "lat": 12.9717,
+                "lng": 77.5947,
+                "location_source": "MAP_PIN",
+                "readable_address": f"{category.value} Rd 2, Bengaluru",
+            },
+        ).json()
+        assert second_ticket["duplicate_flag"] is True
+        assert second_ticket["possible_duplicate_of"] == first_id
+        assert first_id in second_ticket["possible_duplicate_ids"]

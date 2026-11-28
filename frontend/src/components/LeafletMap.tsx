@@ -105,6 +105,14 @@ export function LeafletMap({
       for (const t of tickets) {
         const color = SEVERITY_COLOR[t.severity] || '#475569';
         const sampleTag = t.is_sample ? 'SAMPLE DATA — DEMONSTRATION ONLY' : 'Citizen Submission';
+        const duplicateOf =
+          t.possible_duplicate_of ||
+          (t.duplicate_flag && t.possible_duplicate_ids?.length
+            ? t.possible_duplicate_ids[0]
+            : null);
+        const dupHtml = duplicateOf
+          ? `<div style="margin-top:3px;font-size:11px;color:#b45309;font-weight:700;">Possible Duplicate of ${duplicateOf}</div>`
+          : '';
         const marker = L.circleMarker([t.lat, t.lng], {
           radius: 9,
           color: '#ffffff',
@@ -118,6 +126,7 @@ export function LeafletMap({
             <div class="cs-popup-meta">${CATEGORY_LABELS[t.category]} &bull; <strong>${t.severity}</strong></div>
             <div class="cs-popup-addr">${t.readable_address}</div>
             <div style="margin-top:4px;font-size:11px;color:${t.is_sample ? '#d97706' : '#10b981'};font-weight:600;">${sampleTag}</div>
+            ${dupHtml}
             <div class="cs-popup-status">Status: ${t.status}</div>
           </div>`,
         );

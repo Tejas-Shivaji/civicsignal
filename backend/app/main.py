@@ -230,6 +230,7 @@ async def analyze_endpoint(
     if spatial_checked:
         dups = storage.find_duplicates(analysis.category.value, lat, lng)
         duplicates_preview = [DuplicatePreview(**d) for d in dups]
+    possible_duplicate_of = duplicates_preview[0].ticket_id if duplicates_preview else None
 
     total_ms = int((time.perf_counter() - t_req_start) * 1000)
     if analysis.pipeline_trace is not None:
@@ -268,6 +269,8 @@ async def analyze_endpoint(
         session_id=session_id,
         analysis=analysis,
         duplicates_preview=duplicates_preview,
+        nearby_duplicates=duplicates_preview,
+        possible_duplicate_of=possible_duplicate_of,
         pipeline_trace=trace,
     )
 
@@ -303,6 +306,7 @@ def create_complaint(
     try:
         dups = storage.find_duplicates(analysis.category.value, payload.lat, payload.lng)
         possible_ids = [d["ticket_id"] for d in dups]
+        possible_duplicate_of = possible_ids[0] if possible_ids else None
         now_iso = datetime.now(timezone.utc).isoformat()
         photo_bytes = base64.b64decode(session["photo_b64"])
 
@@ -323,6 +327,7 @@ def create_complaint(
             "readable_address": payload.readable_address,
             "citizen_text": session.get("citizen_text"),
             "duplicate_flag": len(possible_ids) > 0,
+            "possible_duplicate_of": possible_duplicate_of,
             "possible_duplicate_ids": possible_ids,
             "created_at": now_iso,
             "updated_at": now_iso,

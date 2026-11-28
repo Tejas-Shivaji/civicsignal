@@ -1158,55 +1158,68 @@ export function ReportIssueView({ onSubmitted, onNavigateFeed }: ReportIssueView
                 )}
 
                 {/* Guard: OK or CONFIRM */}
-                {canProceedSubmit && (
-                  <div className="space-y-3">
-                    {analysisResult.duplicates_preview.length > 0 && (
-                      <div className="rounded-xl border border-[#ffb77d] bg-[#ffdcc3]/70 p-3 text-xs text-[#6e3900]">
-                        <div className="font-bold">
-                          Nearby Similar Reports ({analysisResult.duplicates_preview.length} within
-                          100m, 7 days)
-                        </div>
-                        <ul className="mt-1 space-y-1">
-                          {analysisResult.duplicates_preview.map((d) => (
-                            <li key={d.ticket_id}>
-                              <span className="font-mono font-semibold">{d.ticket_id}</span> &bull;{' '}
-                              {d.distance_m}m away &bull; {d.status}
-                            </li>
-                          ))}
-                        </ul>
+                {canProceedSubmit &&
+                  (() => {
+                    const nearbyDups = analysisResult.nearby_duplicates?.length
+                      ? analysisResult.nearby_duplicates
+                      : analysisResult.duplicates_preview;
+                    const primaryDupId =
+                      analysisResult.possible_duplicate_of || nearbyDups[0]?.ticket_id || null;
+                    return (
+                      <div className="space-y-3">
+                        {nearbyDups.length > 0 && (
+                          <div className="rounded-xl border border-[#ffb77d] bg-[#ffdcc3]/70 p-3 text-xs text-[#6e3900] dark:border-amber-700/60 dark:bg-amber-950/50 dark:text-amber-300">
+                            <div className="font-bold">
+                              Possible Duplicate of{' '}
+                              <span className="font-mono">{primaryDupId}</span> ({nearbyDups.length}{' '}
+                              match{nearbyDups.length > 1 ? 'es' : ''} within 100m, 7 days)
+                            </div>
+                            <p className="mt-1">
+                              CivicSignal will still record your report separately for public
+                              transparency.
+                            </p>
+                            <ul className="mt-1.5 space-y-1">
+                              {nearbyDups.map((d) => (
+                                <li key={d.ticket_id}>
+                                  <span className="font-mono font-semibold">{d.ticket_id}</span>{' '}
+                                  &bull; {d.distance_m}m away &bull; {d.status}
+                                </li>
+                              ))}
+                            </ul>
+                          </div>
+                        )}
+
+                        <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[#d5e3fc] bg-[#eff4ff] p-3 text-xs font-medium text-[#0d1c2e] dark:border-slate-700 dark:bg-slate-950/70 dark:text-slate-200">
+                          <input
+                            type="checkbox"
+                            checked={confirmed}
+                            onChange={(e) => setConfirmed(e.target.checked)}
+                            className="mt-0.5 h-4 w-4 rounded border-[#bccac0] accent-[#006948]"
+                          />
+                          <span>I confirm this civic issue and location are accurate</span>
+                        </label>
+
+                        <button
+                          type="button"
+                          onClick={handleSubmit}
+                          disabled={!confirmed || submitting}
+                          className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#006948] px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#005137] disabled:cursor-not-allowed disabled:bg-[#d5e0f8] disabled:text-[#586377] dark:bg-emerald-600 dark:hover:bg-emerald-500 dark:disabled:bg-slate-800 dark:disabled:text-slate-500"
+                        >
+                          {submitting ? (
+                            <>
+                              <Loader2 className="h-4 w-4 animate-spin" />
+                              Recording Report...
+                            </>
+                          ) : (
+                            <>
+                              <CheckCircle2 className="h-4 w-4" />
+                              Confirm &amp; Publish Report
+                            </>
+                          )}
+                        </button>
                       </div>
-                    )}
-
-                    <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[#d5e3fc] bg-[#eff4ff] p-3 text-xs font-medium text-[#0d1c2e] dark:border-slate-700 dark:bg-slate-950/70 dark:text-slate-200">
-                      <input
-                        type="checkbox"
-                        checked={confirmed}
-                        onChange={(e) => setConfirmed(e.target.checked)}
-                        className="mt-0.5 h-4 w-4 rounded border-[#bccac0] accent-[#006948]"
-                      />
-                      <span>I confirm this civic issue and location are accurate</span>
-                    </label>
-
-                    <button
-                      type="button"
-                      onClick={handleSubmit}
-                      disabled={!confirmed || submitting}
-                      className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#006948] px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[#005137] disabled:cursor-not-allowed disabled:bg-[#d5e0f8] disabled:text-[#586377] dark:bg-emerald-600 dark:hover:bg-emerald-500 dark:disabled:bg-slate-800 dark:disabled:text-slate-500"
-                    >
-                      {submitting ? (
-                        <>
-                          <Loader2 className="h-4 w-4 animate-spin" />
-                          Recording Report...
-                        </>
-                      ) : (
-                        <>
-                          <CheckCircle2 className="h-4 w-4" />
-                          Confirm &amp; Publish Report
-                        </>
-                      )}
-                    </button>
-                  </div>
-                )}
+                    );
+                  })()}
 
                 {analysisResult.pipeline_trace && (
                   <div className="rounded-xl border border-[#bccac0]/70 bg-[#f8f9ff] text-xs dark:border-slate-800 dark:bg-slate-950">

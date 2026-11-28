@@ -76,6 +76,8 @@ export interface AnalyzeResponse {
   session_id: string;
   analysis: CivicAnalysis;
   duplicates_preview: DuplicatePreview[];
+  nearby_duplicates?: DuplicatePreview[];
+  possible_duplicate_of?: string | null;
   pipeline_trace?: PipelineTrace | null;
 }
 
@@ -107,6 +109,7 @@ export interface Ticket {
   citizen_text: string | null;
   photo_url: string | null;
   duplicate_flag: boolean;
+  possible_duplicate_of?: string | null;
   possible_duplicate_ids: string[];
   created_at: string;
   updated_at: string;

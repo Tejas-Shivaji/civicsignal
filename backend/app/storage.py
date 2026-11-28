@@ -39,6 +39,52 @@ def _parse_iso(ts: str) -> datetime:
     return dt
 
 
+_NON_RESOLVED_STATUSES = {"SUBMITTED", "UNDER_REVIEW"}
+
+
+def _normalize_category(category: str) -> str:
+    norm = (category or "").strip().upper()
+    if norm == "OTHER":
+        return "OTHER_CIVIC"
+    return norm
+
+
+def _match_duplicate_records(
+    tickets: Any,
+    category: str,
+    lat: float,
+    lng: float,
+    now: Optional[datetime] = None,
+) -> list[dict[str, Any]]:
+    ref_time = now or _utc_now()
+    cutoff = ref_time - timedelta(days=DUPLICATE_WINDOW_DAYS)
+    target_cat = _normalize_category(category)
+    scored: list[tuple[bool, str, float, dict[str, Any]]] = []
+    for t in tickets:
+        if not t:
+            continue
+        if t.get("status") not in _NON_RESOLVED_STATUSES:
+            continue
+        if _normalize_category(str(t.get("category", ""))) != target_cat:
+            continue
+        created_dt = _parse_iso(t["created_at"])
+        if created_dt < cutoff:
+            continue
+        dist = haversine_meters(lat, lng, float(t["lat"]), float(t["lng"]))
+        if dist <= DUPLICATE_RADIUS_METERS:
+            entry = {
+                "ticket_id": t["ticket_id"],
+                "category": t["category"],
+                "status": t["status"],
+                "distance_m": round(dist, 2),
+                "readable_address": t["readable_address"],
+                "created_at": t["created_at"],
+            }
+            scored.append((bool(t.get("is_sample")), t["created_at"], dist, entry))
+    scored.sort(key=lambda item: (item[0], item[1], item[2]))
+    return [item[3] for item in scored]
+
+
 class SessionNotFoundError(Exception):
     pass
 
@@ -80,6 +126,16 @@ class StorageBackend(ABC):
         now: Optional[datetime] = None,
     ) -> list[dict[str, Any]]:
         pass
+
+    def find_possible_duplicate(
+        self,
+        category: str,
+        lat: float,
+        lng: float,
+        now: Optional[datetime] = None,
+    ) -> Optional[dict[str, Any]]:
+        matches = self.find_duplicates(category, lat, lng, now=now)
+        return matches[0] if matches else None
 
     @abstractmethod
     def create_ticket(self, ticket_data: dict[str, Any], photo_bytes: bytes, ext: str) -> dict[str, Any]:
@@ -233,34 +289,10 @@ class LocalStorage(StorageBackend):
         lng: float,
         now: Optional[datetime] = None,
     ) -> list[dict[str, Any]]:
-        ref_time = now or _utc_now()
-        cutoff = ref_time - timedelta(days=DUPLICATE_WINDOW_DAYS)
-        matches: list[dict[str, Any]] = []
         with self._lock:
             store = self._read_store()
-            tickets = store.get("tickets", {}).values()
-        for t in tickets:
-            if t.get("is_sample"):
-                continue
-            if t.get("category") != category:
-                continue
-            created_dt = _parse_iso(t["created_at"])
-            if created_dt < cutoff:
-                continue
-            dist = haversine_meters(lat, lng, float(t["lat"]), float(t["lng"]))
-            if dist <= DUPLICATE_RADIUS_METERS:
-                matches.append(
-                    {
-                        "ticket_id": t["ticket_id"],
-                        "category": t["category"],
-                        "status": t["status"],
-                        "distance_m": round(dist, 2),
-                        "readable_address": t["readable_address"],
-                        "created_at": t["created_at"],
-                    }
-                )
-        matches.sort(key=lambda x: x["distance_m"])
-        return matches
+            tickets = list(store.get("tickets", {}).values())
+        return _match_duplicate_records(tickets, category, lat, lng, now=now)
 
     def create_ticket(self, ticket_data: dict[str, Any], photo_bytes: bytes, ext: str) -> dict[str, Any]:
         with self._lock:
@@ -491,30 +523,10 @@ class FirestoreStorage(StorageBackend):
         lng: float,
         now: Optional[datetime] = None,
     ) -> list[dict[str, Any]]:
-        ref_time = now or _utc_now()
-        cutoff = ref_time - timedelta(days=DUPLICATE_WINDOW_DAYS)
-        snaps = self._db.collection("tickets").where("category", "==", category).stream()
-        matches: list[dict[str, Any]] = []
-        for s in snaps:
-            t = s.to_dict() or {}
-            if t.get("is_sample"):
-                continue
-            if _parse_iso(t["created_at"]) < cutoff:
-                continue
-            dist = haversine_meters(lat, lng, float(t["lat"]), float(t["lng"]))
-            if dist <= DUPLICATE_RADIUS_METERS:
-                matches.append(
-                    {
-                        "ticket_id": t["ticket_id"],
-                        "category": t["category"],
-                        "status": t["status"],
-                        "distance_m": round(dist, 2),
-                        "readable_address": t["readable_address"],
-                        "created_at": t["created_at"],
-                    }
-                )
-        matches.sort(key=lambda x: x["distance_m"])
-        return matches
+        norm_cat = _normalize_category(category)
+        snaps = self._db.collection("tickets").where("category", "==", norm_cat).stream()
+        tickets = [s.to_dict() or {} for s in snaps]
+        return _match_duplicate_records(tickets, norm_cat, lat, lng, now=now)
 
     def create_ticket(self, ticket_data: dict[str, Any], photo_bytes: bytes, ext: str) -> dict[str, Any]:
         ticket_id = f"CS-2026-{uuid.uuid4().hex[:6].upper()}"

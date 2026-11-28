@@ -114,6 +114,8 @@ class AnalyzeResponse(BaseModel):
     session_id: str
     analysis: CivicAnalysis
     duplicates_preview: list[DuplicatePreview] = Field(default_factory=list)
+    nearby_duplicates: list[DuplicatePreview] = Field(default_factory=list)
+    possible_duplicate_of: Optional[str] = None
     pipeline_trace: Optional[PipelineTrace] = None
 
 
@@ -153,6 +155,7 @@ class Ticket(BaseModel):
     citizen_text: Optional[str] = None
     photo_url: Optional[str] = None
     duplicate_flag: bool = False
+    possible_duplicate_of: Optional[str] = None
     possible_duplicate_ids: list[str] = Field(default_factory=list)
     created_at: str
     updated_at: str
