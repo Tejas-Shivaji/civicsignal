@@ -13,10 +13,11 @@
 [![React + TypeScript](https://img.shields.io/badge/Frontend-React%20%2B%20TypeScript-3178C6?logo=react&logoColor=white)](https://react.dev/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-emerald.svg)](LICENSE)
 
-### [Launch Live Demo on Cloud Run](https://civicsignal-347116784934.asia-south1.run.app)
+### [🎥 Watch Full Demo Walkthrough (YouTube)](https://youtu.be/HxHfaXXFCaM) • [🏆 Kaggle Writeup](https://www.kaggle.com/competitions/gemini-4-sprints-bangalore-edition/writeups/civicsignal-gemini-triage)
+
+*(Built for Google Gemini 4 Sprints: Bangalore Edition — live Cloud Run instance was active during the sprint window and is now paused to conserve credits; run locally in 2 minutes below.)*
 
 </div>
-
 ---
 
 ## Why CivicSignal
